@@ -1,70 +1,62 @@
-/* 장기연애(臟器戀愛) : Anatomy of Love — 웹 미연시 엔진
- * 대본은 글 파일(data/script/…, data/quiz/…)에 있고 js/script.js 가 읽어 준다.
- * 이 파일은 읽은 대본을 화면에 보여 주기만 한다. 규칙은 파이썬 원본과 같다. */
+/* 장기연애(臟器戀愛) : Anatomy of Love 2.0 — 화면과 진행 (자유행동형)
+ * 규칙 계산은 world.js(날짜·장소·행동) · events.js(이벤트·엔딩)가 하고, 이 파일은 화면에 보여 주고 고른 것을 넘긴다.
+ * 그림 층은 stage.js. v1(루트 선택형)은 v1/ 폴더에 그대로 있다.
+ * 주소 뒤 ?test=1 → data/test/ 의 TEST 데이터로 실행 (정식 콘텐츠 아님 표시)
+ */
 (async () => {
 'use strict';
 const $ = (q, el = document) => el.querySelector(q);
-const P = window.AOLScript;
+const WD = window.AOLWorld, EV = window.AOLEvents, ST = window.AOLStage;
+const TEST = new URLSearchParams(location.search).has('test');
 
-// ------------------------------------------------------------------ 대본 불러오기
-async function loadStory() {
-  const get = async f => {
-    const r = await fetch(f, { cache: 'no-cache' });
-    if (!r.ok) throw new Error(`${f} 파일을 읽지 못했어요 (${r.status})`);
-    return r.text();
-  };
-  const game = JSON.parse(await get('data/game.json'));
-  const base = `data/script/${game.version}/`;
-  const S = { version: game.version, rules: game.rules, contentStatus: game.contentStatus,
-    titleImage: P.imgPath(game.titleImage), albumImage: P.imgPath(game.albumImage),
-    characters: [], episodes: {}, endings: {}, mechanisms: {}, typingSets: {}, quiz: {} };
-  const jobs = [get(base + 'prologue.txt').then(t => { S.prologue = P.parseScene(t, base + 'prologue.txt'); })];
-  for (const c of game.characters) {
-    S.characters.push(Object.assign({}, c, { image: P.imgPath(c.image), episodes: c.episodes.map(f => c.id + f) }));
-    if (!c.playable) continue;
-    const qf = `data/quiz/${c.id}.txt`;
-    jobs.push(get(qf).then(t => {
-      const q = P.parseQuiz(t, qf);
-      Object.assign(S.mechanisms, q.mechanisms); Object.assign(S.quiz, q.questions);
-      for (const [k, v] of Object.entries(q.typing)) S.typingSets[k] = v.items;
-    }));
-    for (const f of c.episodes) {
-      const file = `${base}${c.id}/${f}.txt`;
-      jobs.push(get(file).then(t => { S.episodes[c.id + f] = P.parseScene(t, file); }));
-    }
-    const ef = `${base}${c.id}/endings.txt`;
-    jobs.push(get(ef).then(t => { S.endings[c.id] = P.parseEndings(t, ef); }));
-  }
-  await Promise.all(jobs);
-  return S;
-}
-let S;
-try { S = await loadStory(); }
-catch (e) {
+// ------------------------------------------------------------------ 불러오기
+const get = async f => {
+  const r = await fetch(f, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${f} 파일을 읽지 못했어요 (${r.status})`);
+  return r.text();
+};
+let W;
+try {
+  W = await window.AOLData.loadAll(get, { test: TEST });
+  ST.init(JSON.parse(await get('data/assets.json')), W, { test: TEST });
+} catch (e) {
   console.error(e);
-  $('#layer').innerHTML = `<div class="center"><div class="card"><div class="kicker">대본 오류</div><h2>대본을 읽다가 멈췄어요</h2>
-    <p></p><p class="src">파일 이름 뒤 숫자가 줄 번호예요. 고친 뒤 새로고침하세요.</p></div></div>`;
+  $('#layer').innerHTML = `<div class="center"><div class="card"><div class="kicker">데이터 오류</div><h2>데이터를 읽다가 멈췄어요</h2>
+    <p></p><p class="src">파일 이름 뒤 숫자가 줄 번호예요. 고친 뒤 새로고침하세요. (node tools/test_events.js 로도 확인 가능)</p></div></div>`;
   $('#layer p').textContent = e.message;
   return;
 }
-const R = S.rules;
+if (W.warnings && W.warnings.length) console.warn('이벤트 점검 경고\n' + W.warnings.join('\n'));
+const R = W.rules;
+const hasContent = W.eventList.length > 0 && Object.keys(W.actions).length > 0;
 const stage = $('#stage'), layer = $('#layer'), modal = $('#modal');
 const dialog = $('#dialog'), nameplate = $('#nameplate'), textEl = $('#text');
-
-const CHAR_COLOR = { heart: '#BF113C', lung: '#3A78B8', kidney: '#5B2A4E' };   // 그림 색 기준 (폐 하늘파랑, 신장 자두보라)
 const PLAYER_COLOR = '#E0607E', OTHER_COLOR = '#64748B';
+if (TEST) document.body.classList.add('test');
 
-// ------------------------------------------------------------------ 상태
-let G = { name: '', cur: '', prog: {} };   // 플레이어 이름, 지금 캐릭터, 캐릭터별 진행
-let cur = null;                              // 지금 진행 중인 progress (다시 보기면 임시)
-let place = null;                            // 저장용 위치 {ep, scene}
+const opt = Object.assign({ speed: 45, auto: 1.6, showNumbers: R.showNumbers }, JSON.parse(localStorage.getItem('aol2.opt') || '{}'));
+const saveOpt = () => localStorage.setItem('aol2.opt', JSON.stringify(opt));
+let S = null;          // 게임 상태 (world.newState)
+// 저장·앨범 (js/state.js). TEST 모드는 정식 저장과 섞이지 않게 aol2.test.* 키를 씀
+const SV = window.AOLState;
+const PFX = TEST ? 'aol2.test.' : 'aol2.';
+const store = {
+  get: k => localStorage.getItem(k.replace(/^aol2\./, PFX)),
+  set: (k, v) => { try { localStorage.setItem(k.replace(/^aol2\./, PFX), v); } catch (e) { toast('저장 공간이 모자라 저장하지 못했어요'); } },
+};
+const album = SV.loadAlbum(store);
+const saveAlbum = () => SV.saveAlbum(store, album);
+let canSave = false;   // 자유행동 화면(장소 고르기·장소 안)에서만 저장 가능 — 이벤트 도중 저장 금지
+let replaying = false; // 앨범 다시 보기 중 (기록·보상 안 남김)
 let backlog = [];
-const opt = Object.assign({ speed: 45, auto: 1.6 }, JSON.parse(localStorage.getItem('aol.opt') || '{}'));
-let mode = '';                               // '' / 'auto' / 'skip'
-let inGame = false;
+let mode = '';         // '' / 'auto' / 'skip'
+const entered = new Set();   // 이 시간대에 들어가 본 장소 (장소 이벤트는 들어갈 때 한 번 확인)
 
-const byId = {}; S.characters.forEach(c => byId[c.id] = c);
-const fill = t => (t || '').split('{name}').join(G.name || '나');
+const fill = t => String(t || '').split('{name}').join((S && S.player.name) || '나');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+const charName = c => (W.chars[c] || {}).name || c;
+const charColor = c => (W.chars[c] || {}).color || OTHER_COLOR;
 
 // ------------------------------------------------------------------ 중단(타이틀로) 처리
 const ABORT = { abort: true };
@@ -78,164 +70,131 @@ function wait(setup) {
 }
 function abortAll() {
   pending.forEach(p => p.rej(ABORT)); pending.clear();
-  clearLayer(); hideDialog(); stopTyping();
+  layer.innerHTML = ''; modal.innerHTML = ''; stage.classList.remove('dim'); dialog.hidden = true; stopTyping();
 }
 const sleep = ms => wait(done => setTimeout(done, ms));
-
-// ------------------------------------------------------------------ 그림
-let bgFront = $('#bgA'), bgBack = $('#bgB'), shown = '', baseImage = '';
-function showImage(path) {
-  if (!path || path === shown) return;
-  shown = path;
-  bgBack.src = path;
-  bgBack.onload = () => {
-    bgBack.classList.add('on'); bgFront.classList.remove('on');
-    [bgFront, bgBack] = [bgBack, bgFront];
-    $('#bgBlur').style.backgroundImage = `url("${path}")`;
-  };
-}
-// 장면 그림은 앞 그림을 이어 쓰므로, 중간부터 시작할 때는 그 전까지 마지막 그림을 찾는다
-function imageBefore(ep, index) {
-  const nodes = S.episodes[ep].nodes;
-  for (let i = index - 1; i >= 0; i--) if ((nodes[i].t === 'img' || nodes[i].t === 'bg') && nodes[i].path) return nodes[i].path;
-  return S.episodes[ep].image || '';
-}
-// 그림 미리 불러오기
-function preload(list) { list.forEach(p => { if (p) { const i = new Image(); i.src = p; } }); }
-
-// ------------------------------------------------------------------ 반짝이
-function particles(on) {
-  const box = $('#particles');
-  clearInterval(particles.t); box.innerHTML = '';
-  if (!on) return;
-  particles.t = setInterval(() => {
-    if (document.hidden) return;
-    const s = document.createElement('span');
-    s.className = 'pt'; s.textContent = Math.random() < .5 ? '♥' : '✦';
-    s.style.left = Math.random() * 100 + '%';
-    s.style.fontSize = 8 + Math.random() * 14 + 'px';
-    s.style.animationDuration = 7 + Math.random() * 6 + 's';
-    box.appendChild(s);
-    setTimeout(() => s.remove(), 14000);
-  }, 650);
+async function run(flow) {
+  try { await flow(); } catch (e) { if (e !== ABORT) { console.error(e); toast('오류: ' + e.message); } }
 }
 
-// ------------------------------------------------------------------ HUD
-function relation(love) { for (const [v, n] of R.stages) if (love >= v) return n; return '첫 만남'; }
-function hud(on, day) {
+// ------------------------------------------------------------------ 날짜 글자
+const [M0, D0] = (R.period.startDateLabel || '4월 1일').match(/\d+/g).map(Number);
+function dateLabel(day) { const d = new Date(2001, M0 - 1, D0 + day - 1); return `${d.getMonth() + 1}월 ${d.getDate()}일`; }
+const WEATHER_ICON = { sunny: '☀', cloudy: '☁', rain: '☂', snow: '❄' };
+const slotName = (day, id) => (WD.slotsOf(W, day).find(s => s.id === id) || { name: id }).name;
+const tagNow = () => (R.timeTags || {})[S.slot] || ((WD.curSlot(W, S) || {}).dayEnd ? 'night' : 'day');
+
+// ------------------------------------------------------------------ 위쪽 정보 (HUD)
+function hud(on) {
   $('#hud').hidden = !on; $('#toolbar').hidden = !on;
-  if (!on || !cur) return;
-  const c = byId[cur.character];
-  $('#hudChar').textContent = c.name;
-  if (day !== undefined) $('#hudDay').textContent = day ? 'DAY ' + String(day).padStart(2, '0') : '';
-  const f = Math.floor(cur.love / 10);
-  $('#hudHearts').innerHTML = '♥'.repeat(f) + '<span class="off">' + '♡'.repeat(10 - f) + '</span>';
-  $('#hudLove').textContent = cur.love;
-  $('#hudStage').textContent = relation(cur.love);
-  stage.style.setProperty('--who', CHAR_COLOR[cur.character] || '#BF113C');
+  if (!on || !S) return;
+  const info = WD.dayInfo(W, S), slot = WD.curSlot(W, S);
+  $('#hudDay').innerHTML = `<b>D${S.day}</b> ${esc(info.weekday)} · ${dateLabel(S.day)}${info.event ? ` · <span class="ev">${esc(info.event.name)}</span>` : ''}`;
+  $('#hudSlot').innerHTML = `${esc(slot.name)} <span class="wx">${WEATHER_ICON[info.weather] || ''} ${esc(info.weatherName)}</span>`;
+  const max = Math.max(slot.ap || 0, S.ap);
+  $('#hudAP').innerHTML = max ? 'AP ' + '<i class="on"></i>'.repeat(S.ap) + '<i></i>'.repeat(max - S.ap) : '';
+  $('#hudLeft').textContent = `남은 날 ${R.period.days - S.day}`;
 }
 
 // ------------------------------------------------------------------ 대사 출력
-let typing = null;
+let typing = null, keyHandler = null;
 function stopTyping() { if (typing) { clearInterval(typing.t); typing = null; } }
-function hideDialog() { dialog.hidden = true; }
-function colorFor(name) {
-  if (!name) return null;
-  if (name === G.name) return PLAYER_COLOR;
-  const c = S.characters.find(x => x.name === name);
-  if (c && CHAR_COLOR[c.id]) return CHAR_COLOR[c.id];
-  return OTHER_COLOR;
-}
-// 긴 글은 3줄씩 나눠 보여 준다
 function pages(text) {
   const lines = fill(text).split('\n');
   const out = [];
   for (let i = 0; i < lines.length; i += 3) out.push(lines.slice(i, i + 3).join('\n'));
   return out.filter(p => p.trim() !== '' || out.length === 1);
 }
-async function say(name, text, o = {}) {
+async function say(name, text, color) {
   name = name ? fill(name) : '';
   backlog.push({ name, text: fill(text) });
   if (backlog.length > 300) backlog.shift();
-  const list = o.whole ? [fill(text)] : pages(text);   // 문제·선택지 질문은 나누지 않는다 (조건이 사라지지 않게)
-  for (const page of list) await sayPage(name, page, o);
+  for (const page of pages(text)) await sayPage(name, page, color);
 }
-function sayPage(name, page, o) {
+// 기다리지 않고 대화창에 한 줄 (선택지 질문)
+function showLine(name, text, color) {
+  name = name ? fill(name) : '';
+  backlog.push({ name, text: fill(text) });
+  stopTyping(); keyHandler = null; dialog.onclick = null;
+  dialog.hidden = false; dialog.classList.toggle('narration', !name); dialog.classList.remove('done');
+  nameplate.textContent = name; dialog.style.borderColor = name ? color || '' : ''; nameplate.style.background = color || '';
+  textEl.textContent = fill(text);
+}
+function sayPage(name, page, color) {
   dialog.hidden = false;
   dialog.classList.toggle('narration', !name);
   dialog.classList.remove('done');
   nameplate.textContent = name;
-  const col = colorFor(name);
-  dialog.style.borderColor = col || '';
-  nameplate.style.background = col || '';
+  dialog.style.borderColor = name ? color || '' : '';
+  nameplate.style.background = color || '';
   return wait(done => {
     let i = 0; stopTyping();
-    const finish = () => {
-      stopTyping(); textEl.textContent = page; dialog.classList.add('done');
-      if (mode === 'skip') setTimeout(() => adv(), 70);
-      else if (mode === 'auto') setTimeout(() => { if (mode === 'auto') adv(); }, opt.auto * 1000 + page.length * 35);
-    };
     let advanced = false;
     const adv = () => { if (advanced) return; advanced = true; dialog.onclick = null; done(); };
+    const finish = () => {
+      stopTyping(); textEl.textContent = page; dialog.classList.add('done');
+      if (mode === 'skip') setTimeout(adv, 70);
+      else if (mode === 'auto') setTimeout(() => { if (mode === 'auto') adv(); }, opt.auto * 1000 + page.length * 35);
+    };
     textEl.textContent = '';
     if (mode === 'skip' || opt.speed >= 100) finish();
-    else typing = { t: setInterval(() => {
-      i += 1; textEl.textContent = page.slice(0, i);
-      if (i >= page.length) finish();
-    }, Math.max(8, 110 - opt.speed)) };
-    dialog.onclick = e => {
-      e.stopPropagation();
-      if (typing) finish(); else adv();
-    };
+    else typing = { t: setInterval(() => { i += 1; textEl.textContent = page.slice(0, i); if (i >= page.length) finish(); }, Math.max(8, 110 - opt.speed)) };
+    dialog.onclick = e => { e.stopPropagation(); if (typing) finish(); else adv(); };
     keyHandler = () => dialog.onclick({ stopPropagation() {} });
   });
 }
-let keyHandler = null;
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  if ((e.key === 'Enter' || e.key === ' ') && !dialog.hidden && !modal.children.length && !layer.querySelector('.choice,.btn,input')) {
-    e.preventDefault(); keyHandler && keyHandler();
+  if ((e.key === 'Enter' || e.key === ' ') && keyHandler && !modal.children.length && !layer.querySelector('.choice,.btn,input,.go')) {
+    e.preventDefault(); keyHandler();
   }
 });
 
 // ------------------------------------------------------------------ 레이어 도구
-function clearLayer() { layer.innerHTML = ''; stage.classList.remove('dim'); }
-function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800);
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2000);
 }
-function lovePop(n) {
-  const p = el(`<div class="lovepop">♥ 호감도 +${n}</div>`);
+function pop(html, color) {
+  const p = el(`<div class="lovepop" style="background:${color || 'var(--crimson)'}">${html}</div>`);
   $('#fx').appendChild(p); setTimeout(() => p.remove(), 1700);
 }
-// 버튼 여러 개 중 하나 고르기 → 1부터 번호
+// 관계 변화 알림 — 숫자는 설정(showNumbers)일 때만
+function showChanges(changes) {
+  let k = 0;
+  for (const c of changes || []) {
+    if (c.promise !== undefined) {
+      setTimeout(() => toast(c.promise ? `약속: ${c.promise.day}일(${WD.weekday(W, c.promise.day)}) ${slotName(c.promise.day, c.promise.slot)} · ${(W.locs[c.promise.loc] || {}).name || c.promise.loc}` : '약속을 잡지 못했어요'), 200);
+      continue;
+    }
+    if (!c.delta) continue;
+    const what = c.key === 'affection' ? '호감' : '신뢰';
+    const amt = opt.showNumbers ? ` ${c.delta > 0 ? '+' : ''}${c.delta}` : (c.delta > 0 ? ' ↑' : ' ↓');
+    setTimeout(() => pop(`${c.key === 'affection' ? '♥' : '◆'} ${esc(charName(c.char))} ${what}${amt}`, charColor(c.char)), 350 * k++);
+  }
+}
 function choose(options, o = {}) {
   if (mode === 'skip') setMode('');
   stage.classList.add('dim');
-  const box = el(`<div class="center"><div class="choices ${o.quiz ? 'quiz' : ''}"></div></div>`);
+  const box = el(`<div class="center"><div class="choices"></div></div>`);
   const list = box.firstElementChild;
-  if (o.badge) list.appendChild(el(`<div style="text-align:center"><span class="badge">${esc(o.badge)}</span></div>`));
-  if (o.ask) list.appendChild(el(`<div class="ask">${esc(o.ask)}</div>`));
+  if (o.ask) list.appendChild(el(`<div class="ask">${esc(fill(o.ask))}</div>`));
   const btns = options.map((t, i) => {
     const b = el(`<button class="choice"><span class="no">${i + 1}</span><span>${esc(fill(t))}</span></button>`);
-    if (o.disabled && o.disabled.includes(i + 1)) b.disabled = true;
     list.appendChild(b); return b;
   });
   layer.appendChild(box);
-  list.style.marginBottom = (dialog.hidden ? 40 : dialog.offsetHeight + 40) + 'px';   // 대화창 위에 뜨게
+  list.style.marginBottom = (dialog.hidden ? 40 : dialog.offsetHeight + 40) + 'px';
   return wait(done => {
     btns.forEach((b, i) => b.onclick = () => {
       box.remove(); stage.classList.remove('dim');
       backlog.push({ name: '선택', text: fill(options[i]) });
-      done(i + 1);
+      done(i);
     });
   });
 }
-// 카드 하나 띄우고 버튼으로 닫기 → 누른 버튼 번호(0부터)
 function card(html, buttons = ['확인'], cls = '') {
-  hideDialog();
+  dialog.hidden = true;
   stage.classList.add('dim');
   const box = el(`<div class="center"><div class="card ${cls}">${html}<div class="row"></div></div></div>`);
   const row = box.querySelector('.row');
@@ -249,579 +208,519 @@ function card(html, buttons = ['확인'], cls = '') {
     if (buttons.length) row.firstElementChild.focus();
   });
 }
+// 짧게 띄웠다 사라지는 글 (누르면 바로 넘어감)
+function banner(html, ms = 1100) {
+  const box = el(`<div class="center go"><div class="ep-card">${html}</div></div>`);
+  layer.appendChild(box);
+  return wait(done => {
+    const end = () => { box.remove(); done(); };
+    box.onclick = end; keyHandler = end;
+    setTimeout(end, mode === 'skip' ? 200 : ms);
+  });
+}
 function setMode(m) {
   mode = mode === m ? '' : m;
   document.querySelectorAll('#toolbar button').forEach(b => b.classList.toggle('on', b.dataset.act === mode));
   if (mode && keyHandler && dialog.classList.contains('done')) keyHandler();
 }
-
-// ------------------------------------------------------------------ 진행 상태 (파이썬 new_progress와 같음)
-function newProgress(id, replay = false) {
-  return { character: id, replay, love: R.startLove, episode: 0, scene: 0, rewarded: [], first_result: {},
-    wrong: [], retry_right: [], reviewed: [], solved: [], typing_unlocked: [], typing_done: [], episodes_done: [], flags: [], ending: '' };
-}
-function giveLove(p, key, amount) {
-  if (!amount) return;
-  if (p.replay) { toast('다시 보기라 호감도는 바뀌지 않아요'); return; }
-  if (p.rewarded.includes(key)) { toast('이미 받은 보상이에요'); return; }
-  p.rewarded.push(key);
-  const love = Math.max(0, Math.min(R.maxLove, p.love + amount));
-  const gained = love - p.love; p.love = love;
-  if (gained > 0) lovePop(gained);
-  hud(true);
-}
-// 문제 목록: [문제 id, 학습 데이터(보기·정답·해설), 대본 장면]
-function questions(id) {
-  const out = [];
-  for (const ep of byId[id].episodes) P.walk((S.episodes[ep] || {}).nodes, n => { if (n.t === 'question' && S.quiz[n.id]) out.push([n.id, S.quiz[n.id], n]); });
-  return out;
-}
-const mechIds = id => Object.keys(S.mechanisms).filter(k => k.startsWith(id + '.'));
-function mechDone(p, m) {
-  if (p.typing_done.includes(m)) return true;
-  let n = 0;
-  for (const [q, s] of questions(p.character)) if (s.mechanism === m) { n++; if (!p.solved.includes(q)) return false; }
-  return n > 0;
-}
-const doneMechs = p => mechIds(p.character).filter(m => mechDone(p, m));
-const firstRight = p => Object.values(p.first_result).filter(Boolean).length;
-function accuracy(p) {
-  const t = Object.keys(p.first_result).length;
-  return t ? Math.round(firstRight(p) / t * 100) + '%' : '기록 없음';
-}
-function decideEnding(p) {
-  const all = mechIds(p.character).every(m => !S.mechanisms[m].required || mechDone(p, m));
-  if (p.love >= R.trueEnd && all) return 'TRUE';
-  if (p.love >= R.normalEnd) return 'NORMAL';
-  return 'BAD';
+// 모달 패널 (게임 진행과 따로 — 닫으면 하던 화면 그대로)
+function panel(html, cls = '') {
+  const box = el(`<div class="center veil"><div class="card ${cls}"><button class="close-x">✕</button>${html}</div></div>`);
+  box.querySelector('.close-x').onclick = () => box.remove();
+  box.onclick = e => { if (e.target === box) box.remove(); };
+  modal.innerHTML = ''; modal.appendChild(box);
+  return box;
 }
 
-// ------------------------------------------------------------------ 장면 처리
-const charName = p => byId[p.character].name;
-const hasFlag = (p, f) => (p.flags || []).includes(f);
-function setFlag(p, f) { p.flags = p.flags || []; if (f && !p.flags.includes(f)) p.flags.push(f); }
-
-// 장면 목록을 차례로 실행. "-> 장면이름"을 만나면 {goto} 를 돌려준다
-async function runNodes(p, ep, nodes) {
-  for (const n of nodes || []) { const r = await runNode(p, ep, n); if (r) return r; }
+// ------------------------------------------------------------------ 이벤트 보여 주기
+function sceneCtx(speaker) {
+  const ev = S ? WD.schoolEventOn(W, S.day) : null;   // 행사 날 장소 배경 변형 (행사 정의 "배경:")
+  return { tag: tagNow(), weather: WD.weatherOf(W, S, S.day), speaker, variant: ev && ev.bg ? ev.bg : '' };
 }
-async function runNode(p, ep, n) {
-  switch (n.t) {
-    case 'img': case 'bg': baseImage = n.path; showImage(n.path); break;
-    case 'cg': showImage(n.path || baseImage); break;
-    case 'char': break;                       // 스탠딩 그림 층은 다음 단계에서
-    case 'flag': setFlag(p, n.name); break;
-    case 'if': if (hasFlag(p, n.flag) !== n.not) return runNode(p, ep, n.node); break;
-    case 'say': await say(fill(n.who), n.text); break;
-    case 'choice': return runChoice(p, ep, n);
-    case 'question': return runQuestion(p, ep, n);
-    case 'typing': return runTyping(p, ep, n);
-    case 'ending': await runEnding(p); break;
-    case 'goto': return { goto: n.label };
+async function playEvent(ev, via, extra = {}) {
+  const runE = EV.startEvent(W, S, ev, via, extra);
+  const phone = ev.screen === 'message' ? openPhone(ev) : null;
+  hud(S.phase === 'play' && !replaying);
+  for (;;) {
+    const step = runE.next();
+    ST.render(runE.scene, sceneCtx(step.char));
+    if (step.t === 'end') break;
+    if (step.t === 'say') {
+      const nm = step.char ? charName(step.char) : step.who;
+      const color = step.char ? charColor(step.char) : (fill(step.who) === fill('{name}') || step.who === '나' ? PLAYER_COLOR : OTHER_COLOR);
+      if (phone) await phone.say(nm, step.text, color, !step.char && !!step.who);
+      else await say(nm, step.text, color);
+    } else if (step.t === 'choice') {
+      // 질문은 대화창에 띄운 채로 바로 보기를 보여 준다
+      const nm = step.char ? charName(step.char) : step.who;
+      if (step.text && phone) phone.show(nm, step.text, charColor(step.char));
+      else if (step.text) showLine(nm, step.text, step.char ? charColor(step.char) : OTHER_COLOR);
+      else dialog.hidden = true;
+      runE.choose(await choose(step.options.map(o => o.text), {}));
+    } else if (step.t === 'minigame') {
+      runE.minigame(await minigame(step));
+    }
   }
-}
-
-async function runChoice(p, ep, n) {
-  await say(fill(n.who), n.text, { whole: true });
-  const k = await choose(n.options.map(o => o.text), { ask: n.who ? '어떻게 대답할까?' : '어떻게 할까?' });
-  const o = n.options[k - 1];
-  giveLove(p, 'choice:' + ep + '#' + n.key, o.love);
-  setFlag(p, o.flag);
-  const r = await runNodes(p, ep, o.body);
-  if (r) return r;
-  if (o.goto) return { goto: o.goto };
-}
-
-async function runQuestion(p, ep, n) {
-  const qid = n.id, s = S.quiz[qid];
-  if (!s) { toast(`문제 ${qid}를 찾지 못했어요`); return; }
-  await say(fill(n.who), n.text, { whole: true });
-  let k = await choose(s.options, { quiz: true, badge: '기전 문제', ask: '정답을 골라 보자' });
-  let right = k === s.answer;
-  const firstTry = right;
-  if (!(qid in p.first_result)) { p.first_result[qid] = right; if (!right) p.wrong.push(qid); }
-  if (!right && s.retry) {
-    toast('틀렸어요. 한 번 더 생각해 보자');
-    k = await choose(s.options, { quiz: true, badge: '다시 한 번', disabled: [k] });
-    right = k === s.answer;
-    if (right && !p.retry_right.includes(qid)) p.retry_right.push(qid);
-  }
-  if (right && !p.solved.includes(qid)) p.solved.push(qid);
-  if (firstTry) giveLove(p, 'question:' + qid, s.reward || R.score.question_right);
-  const react = right ? n.ok : n.ng;
-  const r = react.length ? await runNodes(p, ep, react) : await say(charName(p), '...');
-  await explain(s, right);
+  if (phone) phone.close();
+  dialog.hidden = true; keyHandler = null;
+  const r = runE.result;
+  if (!replaying) { showChanges(r.changes); if (SV.unlockEvent(W, album, ev, r.images)) saveAlbum(); }
+  hud(S.phase === 'play' && !replaying);
   return r;
 }
-function explain(s, right) {
-  const ans = right ? '' : `<p class="answer-line">정답: ${s.answer}. ${esc(fill(s.options[s.answer - 1]))}</p>`;
-  return card(`<div class="kicker">✦ 기전 기록 · ${esc(S.mechanisms[s.mechanism] ? S.mechanisms[s.mechanism].name : '')}</div>
-    <h2>${right ? '정답!' : '아쉬워요'}</h2>${ans}<p>${esc(fill(s.explain || ''))}</p>
-    ${s.source ? `<p class="src">[근거] ${esc(s.source)}</p>` : ''}`, ['계속'], 'explain');
+// 저녁 메시지 화면 (휴대폰 모양)
+function openPhone(ev) {
+  const box = el(`<div class="center phone-wrap"><div class="phone"><div class="ph-top">${esc(ev.title)}</div><div class="ph-body"></div><div class="ph-tap">눌러서 계속 ▼</div></div></div>`);
+  layer.appendChild(box);
+  const body = box.querySelector('.ph-body');
+  return {
+    say(name, text, color, mine) {
+      backlog.push({ name: name || '', text: fill(text) });
+      const b = el(`<div class="bubble ${mine ? 'mine' : ''}">${name && !mine ? `<b style="color:${color}">${esc(fill(name))}</b>` : ''}<span></span></div>`);
+      b.querySelector('span').textContent = fill(text);
+      body.appendChild(b); body.scrollTop = body.scrollHeight;
+      return wait(done => {
+        const go = () => { box.onclick = null; done(); };
+        box.onclick = go; keyHandler = go;
+        if (mode === 'skip') setTimeout(go, 80);
+      });
+    },
+    show(name, text, color) {
+      backlog.push({ name: name || '', text: fill(text) });
+      const b = el(`<div class="bubble">${name ? `<b style="color:${color}">${esc(fill(name))}</b>` : ''}<span></span></div>`);
+      b.querySelector('span').textContent = fill(text);
+      body.appendChild(b); body.scrollTop = body.scrollHeight;
+    },
+    close() { box.remove(); }
+  };
 }
-
-async function runTyping(p, ep, n) {
-  const m = n.mech, c = byId[p.character];
-  if (!p.typing_unlocked.includes(m)) p.typing_unlocked.push(m);
-  hideDialog();
-  const join = await card(`<div class="sd">♥ SPECIAL DATE ♥</div><h2>${esc(fill(n.title || ''))}</h2>
-    <p>${esc(fill(n.intro || c.name + '과의 특별 이벤트가 시작됩니다.'))}</p>
-    <p class="src">기전 용어 타이핑 · 성공하면 추가 호감도</p>`, ['참여하기', '다음에 함께하기'], 'date-card');
-  if (join === 1) return n.skip.length ? runNodes(p, ep, n.skip) : say(c.name, '...');
-  const grade = await playTyping(m);
-  if (grade !== 'incomplete' && !p.typing_done.includes(m)) p.typing_done.push(m);
-  giveLove(p, 'typing:' + ep + ':' + m, R.score['typing_' + grade]);
-  return runNodes(p, ep, n[grade === 'incomplete' ? 'fail' : grade]);
+// 미니게임 — js/minigame.js (퀴즈·타이핑·순서·타이밍). 시작 화면에 언제나 건너뛰기.
+async function minigame(step) {
+  dialog.hidden = true; keyHandler = null;
+  if (mode === 'skip') setMode('');
+  const r = await window.AOLMinigame.play(step.def, step, mgUI);
+  // 학습 미니게임은 앨범 "복습"에 결과를 남김 (저장 슬롯과 상관없이)
+  if (step.def && step.def.learn && r !== 'skip' && !replaying) { SV.recordReview(album, step.def.kind + ':' + step.def.id, r); saveAlbum(); }
+  return r;
 }
+const mgUI = { el, wait, layer, stage, esc, fill, name: who => (W.chars[who] ? W.chars[who].name : who) };
 
-// 타이핑 미니게임 (파이썬 typing_game.play와 같은 채점)
-const clean = t => t.replace(/ /g, '').trim().toLowerCase();
-function playTyping(m) {
-  const qs = S.typingSets[m];
-  if (!qs) return Promise.resolve('incomplete');
-  hideDialog(); stage.classList.add('dim');
-  const box = el(`<div class="center"><div class="card typing date-card">
-    <div class="sd">기전 타이핑</div><h2>${esc(S.mechanisms[m].name)}</h2>
-    <div class="prog"></div><p class="q"></p>
-    <input type="text" autocomplete="off" placeholder="답을 입력하고 Enter">
-    <div class="fb"></div>
-    <div class="row"><button class="btn ghost" data-k="stop">그만하기</button><button class="btn" data-k="ok">입력</button></div>
+// ------------------------------------------------------------------ 자유행동 화면
+function placeChars(ids) {
+  const pos = ids.length === 1 ? ['가운데'] : ids.length === 2 ? ['왼쪽', '오른쪽'] : ['왼쪽', '가운데', '오른쪽'];
+  return ids.slice(0, 3).map((id, i) => ({ id, face: '기본', pos: pos[i], outfit: '' }));
+}
+const metOrTest = c => S.rel[c] && S.rel[c].met > 0;
+function whoChips(ids) {
+  return ids.map(c => metOrTest(c) ? `<span class="chip" style="--c:${charColor(c)}">${esc(charName(c))}</span>`
+    : `<span class="chip unknown">누군가 있다</span>`).join('');
+}
+// 장소 고르기 → {type:'loc', id} | {type:'next'}
+function mapScreen() {
+  ST.render({ bg: S.location || (WD.openLocations(W, S)[0] || {}).id || '', chars: [] }, sceneCtx());
+  const open = WD.openLocations(W, S);
+  const zones = {};
+  open.forEach(l => (zones[l.zone] = zones[l.zone] || []).push(l));
+  const promises = WD.promisesNow(W, S);
+  const box = el(`<div class="free"><div class="free-card map">
+    <div class="free-head"><b>어디로 갈까?</b><span>${esc(WD.curSlot(W, S).name)} · AP ${S.ap}</span></div>
+    ${promises.length ? `<div class="promise-note">♥ 약속: ${promises.map(p => esc(charName(p.char)) + ' — ' + esc((W.locs[p.loc] || {}).name || p.loc)).join(', ')}</div>` : ''}
+    ${Object.entries(zones).map(([z, ls]) => `<div class="zone">${esc(z)}</div><div class="locs">${ls.map(l => {
+      const here = WD.presentAt(W, S, l.id).filter(c => W.chars[c] && (W.chars[c].playable || metOrTest(c)));
+      return `<button class="loc" data-id="${l.id}"><b>${esc(l.name)}</b><span>${whoChips(here) || '<span class="empty">조용하다</span>'}</span></button>`;
+    }).join('')}</div>`).join('')}
+    ${open.length ? '' : '<p class="src">지금 갈 수 있는 곳이 없어요.</p>'}
+    <div class="free-foot"><button class="btn ghost go" data-next>다음 시간으로 ⏭</button></div>
   </div></div>`);
   layer.appendChild(box);
-  const prog = $('.prog', box), q = $('.q', box), input = $('input', box), fb = $('.fb', box);
-  prog.innerHTML = qs.map((_, k) => (k ? '<b></b>' : '') + '<i></i>').join('');
-  const dots = prog.querySelectorAll('i');
-  let k = 0, right = 0, locked = false;
-  const show = () => { q.textContent = `[${k + 1}/${qs.length}] ${qs[k][0]}`; input.value = ''; fb.textContent = ''; fb.className = 'fb'; input.focus(); };
-  show();
   return wait(done => {
-    const end = g => { box.remove(); stage.classList.remove('dim'); done(g); };
-    const submit = () => {
-      if (locked) return;
-      const v = input.value;
-      if (v.trim() === '그만') return end('incomplete');
-      if (clean(v) === '') { fb.textContent = '답을 입력해 주세요'; return; }
-      const ok = qs[k][1].some(a => clean(a) === clean(v));
-      dots[k].classList.add(ok ? 'ok' : 'ng');
-      if (ok) { right++; fb.textContent = '정답! ♥'; fb.className = 'fb ok'; }
-      else { fb.textContent = `아쉬워요. 정답은 "${qs[k][1][0]}"`; fb.className = 'fb ng'; }
-      locked = true;
-      setTimeout(async () => {
-        locked = false; k++;
-        if (k < qs.length) return show();
-        const g = right === qs.length ? 'perfect' : right * 2 >= qs.length ? 'normal' : 'incomplete';
-        const label = { perfect: 'PERFECT ♥', normal: 'GOOD', incomplete: 'MISS' }[g];
-        const src = S.mechanisms[m].source;
-        box.querySelector('.card').innerHTML = `<div class="sd">결과</div><div class="grade">${label}</div>
-          <p style="text-align:center">${right} / ${qs.length} 정답</p>${src ? `<p class="src" style="text-align:center">[근거] ${esc(src)}</p>` : ''}
-          <div class="row" style="justify-content:center"><button class="btn">확인</button></div>`;
-        box.querySelector('.btn').onclick = () => end(g);
-        box.querySelector('.btn').focus();
-      }, ok ? 650 : 1500);
-    };
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) submit(); });
-    $('[data-k=ok]', box).onclick = submit;
-    $('[data-k=stop]', box).onclick = () => end('incomplete');
+    box.querySelectorAll('.loc').forEach(b => b.onclick = () => { box.remove(); done({ type: 'loc', id: b.dataset.id }); });
+    box.querySelector('[data-next]').onclick = () => { box.remove(); done({ type: 'next' }); };
+    keyHandler = null;
   });
 }
-
-async function runEnding(p) {
-  if (p.replay) { await say('', '(지난 이야기 다시 보기에서는 엔딩을 정하지 않아요)'); return; }
-  const id = p.character, c = byId[id];
-  const ending = decideEnding(p);
-  p.ending = ending;
-  const d = S.endings[id][ending];
-  const first = d.nodes.find(x => x.t === 'img' || x.t === 'bg');
-  if (first) showImage(first.path);
-  hideDialog(); hud(false); particles(ending === 'TRUE');
-  const t = el(`<div class="center veil"><div class="ep-card ending-card ${ending}">
-    <div class="route">${esc(c.eng)} ROUTE</div><h2>${ending} END</h2><div class="label">${esc(fill(d.title || ''))}</div></div></div>`);
-  layer.appendChild(t);
-  await sleep(2600); t.remove();
-  await runNodes(p, 'ending', d.nodes);
-  saveRecord(p);
-  await card(`<div class="kicker">♥ ${esc(c.name)} · ${ending} END</div><h2>학습 결과</h2>
-    <div class="stat"><div><b>${p.love}</b>호감도</div><div><b>${relation(p.love)}</b>관계</div>
-    <div><b>${doneMechs(p).length} / ${mechIds(id).length}</b>기전 학습</div><div><b>${accuracy(p)}</b>최초 시도 정답률</div></div>`, ['확인']);
-  particles(false);
-}
-
-// ------------------------------------------------------------------ 에피소드·루트
-async function episodeTitle(p, number, ep) {
-  const c = byId[p.character], e = S.episodes[ep];
-  showImage(e.image); hideDialog(); hud(true, number);
-  const t = el(`<div class="center veil"><div class="ep-card">
-    <div class="route">${esc(c.eng)} ROUTE</div><div class="label">${esc(e.label || 'EPISODE ' + String(number).padStart(2, '0'))}</div>
-    <h2>${esc(fill(e.title))}</h2><div class="day">DAY ${String(number).padStart(2, '0')}</div>
-    <div class="lv">${esc(c.name)} · 호감도 ${p.love} (${relation(p.love)})</div></div></div>`);
-  layer.appendChild(t);
-  await wait(done => { const go = () => { t.remove(); done(); }; t.onclick = go; setTimeout(go, mode === 'skip' ? 300 : 2400); });
-}
-async function playEpisode(p, ep, start) {
-  const nodes = S.episodes[ep].nodes;
-  const labels = {};
-  nodes.forEach((n, i) => { if (n.t === 'label') labels[n.name] = i; });
-  const imgs = []; P.walk(nodes, n => { if (n.path) imgs.push(n.path); }); preload(imgs);
-  baseImage = S.episodes[ep].image || '';
-  if (start > 0) { baseImage = imageBefore(ep, start); showImage(baseImage); }
-  for (let i = start; i < nodes.length; i++) {
-    if (!p.replay) { p.scene = i; place = { ep, scene: i }; }
-    const r = await runNode(p, ep, nodes[i]);
-    if (r && r.goto) {
-      if (r.goto in labels) i = labels[r.goto];
-      else console.warn(`${ep}: 없는 장면 이름 "${r.goto}"`);
-    }
-    if (nodes[i].t === 'typing' && !p.replay) { p.scene = i + 1; autoSave(); }
-  }
-  hideDialog();
-}
-async function playRoute(id) {
-  G.cur = id; const p = G.prog[id]; cur = p; inGame = true;
-  const eps = byId[id].episodes;
-  while (p.episode < eps.length) {
-    const ep = eps[p.episode];
-    await episodeTitle(p, p.episode + 1, ep);
-    await playEpisode(p, ep, p.scene);
-    if (!p.episodes_done.includes(ep)) p.episodes_done.push(ep);
-    p.episode++; p.scene = 0; place = null; autoSave();
-    if (p.ending) break;
-    if (p.episode < eps.length) {
-      const k = await card(`<div class="kicker">♥ ${esc(byId[id].name)}</div><h2>이야기 한 편이 끝났어요</h2>
-        <p>자동 저장했어요. 다음 이야기로 갈까요?</p>`, ['다음 이야기로', '저장하고 타이틀로']);
-      if (k === 1) return;
-    }
-  }
-  await card(`<h2>${esc(byId[id].name)}과의 이야기가 끝났어요</h2><p>추억 앨범에서 다시 볼 수 있어요.\n다른 인연도 만나 볼까요?</p>`, ['타이틀로']);
-}
-
-// ------------------------------------------------------------------ 이름·프롤로그·캐릭터 선택
-function askName() {
-  const box = el(`<div class="center veil"><div class="card" style="width:min(460px,100%);text-align:center">
-    <div class="kicker">전학 첫날</div><h2>당신의 이름은?</h2>
-    <input type="text" maxlength="10" style="width:100%;font-size:20px;padding:12px;border-radius:14px;border:2px solid var(--pink-b);text-align:center;font-family:var(--body);margin-top:10px">
-    <div class="row" style="justify-content:center"><button class="btn ghost">돌아가기</button><button class="btn">시작하기</button></div></div></div>`);
+// 장소 안 메뉴 → {type:'item', item} | {type:'map'} | {type:'next'}
+function placeScreen(locId) {
+  const loc = W.locs[locId];
+  const here = WD.presentAt(W, S, locId);
+  ST.render({ bg: locId, chars: placeChars(here.filter(c => W.chars[c].playable || metOrTest(c))) }, sceneCtx());
+  const items = [...EV.menuItems(W, S, locId), ...WD.actionsAt(W, S, locId)];
+  const note = it => {
+    if (!it.enabled) return it.reason;
+    if (it.type === 'action' && it.mult < 1 && Object.keys(it.action.reward).length) return it.mult === 0 ? '익숙해져서 보상 없음' : '반복이라 보상 줄어듦';
+    return '';
+  };
+  const box = el(`<div class="free right"><div class="free-card place">
+    <div class="free-head"><b>${esc(loc.name)}</b><span>AP ${S.ap}</span></div>
+    <div class="here">${here.length ? whoChips(here) : '<span class="empty">아무도 없다</span>'}</div>
+    <div class="items">${items.map((it, i) => `<button class="item ${it.type === 'event' ? 'star' : ''}" data-i="${i}" ${it.enabled ? '' : 'disabled'}>
+      <b>${esc(it.label)}</b><span class="cost">${it.cost === '전부' ? 'AP 전부' : 'AP ' + it.cost}</span>${note(it) ? `<small>${esc(note(it))}</small>` : ''}</button>`).join('') || '<p class="src">여기서 할 수 있는 일이 없어요.</p>'}</div>
+    <div class="free-foot"><button class="btn ghost go" data-map>↩ 다른 장소</button><button class="btn ghost go" data-next>다음 시간 ⏭</button></div>
+  </div></div>`);
   layer.appendChild(box);
-  const input = $('input', box); input.value = G.name || ''; setTimeout(() => input.focus(), 50);
   return wait(done => {
-    const ok = () => {
-      const n = input.value.replace(/[=;\[\]]/g, '').trim().slice(0, 10);
-      if (!n) { toast('이름을 한 글자 이상 입력해 주세요'); return; }
-      box.remove(); done(n);
-    };
-    box.querySelectorAll('.btn')[1].onclick = ok;
-    box.querySelectorAll('.btn')[0].onclick = () => { box.remove(); done(''); };
-    input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) ok(); });
+    box.querySelectorAll('.item').forEach(b => b.onclick = () => { box.remove(); done({ type: 'item', item: items[Number(b.dataset.i)] }); });
+    box.querySelector('[data-map]').onclick = () => { box.remove(); done({ type: 'map' }); };
+    box.querySelector('[data-next]').onclick = () => { box.remove(); done({ type: 'next' }); };
+    keyHandler = null;
   });
 }
-async function playPrologue() {
-  const pr = S.prologue;
-  showImage(pr.image); hideDialog();
-  const t = el(`<div class="center veil"><div class="ep-card"><div class="route">PROLOGUE</div>
-    <h2>${esc(fill(pr.title))}</h2><div class="label">${esc(fill(pr.subtitle || ''))}</div></div></div>`);
-  layer.appendChild(t);
-  await wait(done => { const go = () => { t.remove(); done(); }; t.onclick = go; setTimeout(go, 2400); });
-  await runNodes({ flags: [], replay: true }, 'prologue', pr.nodes);
-  hideDialog();
-}
-function chooseCharacter(start = 0) {
-  hideDialog(); hud(false);
-  let idx = start;
-  const box = el(`<div class="center veil"><div style="width:min(900px,100%)">
-    <div class="select"><button class="arrow" data-k="-1">◀</button><div class="slot-card"></div><button class="arrow" data-k="1">▶</button></div>
-    <div class="dots"></div></div></div>`);
-  layer.appendChild(box);
-  const slot = $('.slot-card', box), dots = $('.dots', box);
-  dots.innerHTML = S.characters.map(() => '<span></span>').join('');
-  return wait(done => {
-    const draw = () => {
-      const c = S.characters[idx], col = CHAR_COLOR[c.id] || OTHER_COLOR;
-      const p = G.prog[c.id];
-      const state = !c.playable ? '<div class="lock">※ 준비 중인 캐릭터예요</div>'
-        : p && p.ending ? `<div class="lock">이미 ${p.ending} END로 끝난 이야기예요</div>` : '';
-      slot.innerHTML = `<div class="char-card" style="--who:${col}">
-        <div class="pic ${c.playable ? '' : 'locked'}" style="background-image:url('${c.image}')"></div>
-        <div class="info"><div class="count">CHARACTER ${String(idx + 1).padStart(2, '0')} / ${S.characters.length}</div>
-        <h2>${esc(c.name)}</h2><div class="eng">${esc(c.eng)}</div><p class="intro">${esc(c.intro)}</p>${state}
-        <div class="row"><button class="btn ghost" data-k="back">돌아가기</button>
-        <button class="btn" data-k="pick" style="background:${col}" ${c.playable && !(p && p.ending) ? '' : 'disabled'}>이 캐릭터와 시작</button></div></div></div>`;
-      dots.querySelectorAll('span').forEach((d, i) => d.classList.toggle('on', i === idx));
-      $('[data-k=back]', slot).onclick = () => { box.remove(); done(''); };
-      $('[data-k=pick]', slot).onclick = () => { box.remove(); done(c.id); };
-    };
-    box.querySelectorAll('.arrow').forEach(a => a.onclick = () => {
-      idx = (idx + Number(a.dataset.k) + S.characters.length) % S.characters.length; draw();
-    });
-    draw();
-  });
+// 행동 하나 실행 (연결 이벤트가 있으면 이벤트 → 그 뒤 AP·기본 보상)
+async function doItem(it) {
+  if (it.type === 'event') return playEvent(it.ev, 'menu');
+  const ev = EV.actionEvent(W, S, it);
+  let r = { endSlot: false, changes: [] };
+  if (ev) r = await playEvent(ev, 'action', { item: it });
+  const f = WD.finishAction(W, S, it);
+  if (!f.ok) { toast(f.reason); return r; }
+  if (!ev) toast(`${it.label} — 했다`);
+  showChanges(f.changes);
+  hud(true);
+  return r;
 }
 
-// ------------------------------------------------------------------ 저장 (브라우저 localStorage)
-const KEY = 'aol.save.';
-function snapshot(label) {
-  const p = G.prog[G.cur];
-  return { v: 2, time: Date.now(), name: G.name, cur: G.cur, prog: JSON.parse(JSON.stringify(G.prog)),
-    place: place ? { ...place } : null, label: label || '', image: shown,
-    info: p ? `${byId[G.cur].name} · EP ${String(Math.min(p.episode + 1, byId[G.cur].episodes.length)).padStart(2, '0')} · 호감도 ${p.love}` : '' };
+// ------------------------------------------------------------------ 시간 흐름
+function nextSlot() {
+  const r = WD.advance(W, S);
+  entered.clear();
+  return r;
 }
-function autoSave() { if (!cur || cur.replay) return; localStorage.setItem(KEY + 'auto', JSON.stringify(snapshot('자동 저장'))); }
-const readSlot = k => { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch (e) { return null; } };
-function latestSave() {
-  return ['auto', 1, 2, 3].map(readSlot).filter(Boolean).sort((a, b) => b.time - a.time)[0] || null;
-}
-function saveRecord(p) {
-  const recs = JSON.parse(localStorage.getItem('aol.records') || '[]');
-  recs.push({ time: Date.now(), player: G.name, character: p.character, love: p.love, ending: p.ending,
-    total: Object.keys(p.first_result).length, first_right: firstRight(p), mechanisms: doneMechs(p).length });
-  localStorage.setItem('aol.records', JSON.stringify(recs.slice(-50)));
-  autoSave();
-}
-function slotPanel(kind) {
-  const slots = kind === 'save' ? [1, 2, 3] : ['auto', 1, 2, 3];
-  const box = el(`<div class="center veil"><div class="card"><button class="close-x">✕</button>
-    <div class="kicker">♥ ${kind === 'save' ? 'SAVE' : 'LOAD'}</div><h2>${kind === 'save' ? '저장하기' : '불러오기'}</h2><div class="slots"></div></div></div>`);
-  modal.appendChild(box);
-  const list = $('.slots', box);
-  slots.forEach(k => {
-    const d = readSlot(k);
-    const b = el(`<button class="slot ${d ? '' : 'empty'}"><div class="th" style="${d && d.image ? `background-image:url('${d.image}')` : ''}"></div>
-      <div><b>${k === 'auto' ? '자동 저장' : '슬롯 ' + k}</b><small>${d ? esc(d.info) + '<br>' + new Date(d.time).toLocaleString('ko-KR') : '비어 있음'}</small></div></button>`);
-    b.onclick = () => {
-      if (kind === 'save') {
-        localStorage.setItem(KEY + k, JSON.stringify(snapshot())); toast('저장했어요'); box.remove();
-      } else if (d) { box.remove(); loadAndPlay(d); }
-    };
-    list.appendChild(b);
-  });
-  $('.close-x', box).onclick = () => box.remove();
-}
-
-// ------------------------------------------------------------------ 메뉴·로그·설정
-function logPanel() {
-  const box = el(`<div class="center veil"><div class="card log"><button class="close-x">✕</button><div class="kicker">♥ LOG</div><h2>지난 대사</h2>
-    ${backlog.slice(-80).map(l => `<p>${l.name ? `<b>${esc(l.name)}</b>` : ''}${esc(l.text)}</p>`).join('')}</div></div>`);
-  modal.appendChild(box);
-  const c = $('.card', box); c.scrollTop = c.scrollHeight;
-  $('.close-x', box).onclick = () => box.remove();
-}
-function settingsPanel() {
-  const box = el(`<div class="center veil"><div class="card settings" style="width:min(480px,100%)"><button class="close-x">✕</button>
-    <div class="kicker">♥ SETTINGS</div><h2>설정</h2>
-    <label>글자 속도 <input type="range" min="10" max="100" value="${opt.speed}" data-k="speed"></label>
-    <label>자동 진행 대기 (${opt.auto}초) <input type="range" min="0.5" max="4" step="0.1" value="${opt.auto}" data-k="auto"></label>
-    <p class="src">대화창을 누르거나 Enter·Space로 넘겨요. AUTO는 자동으로, SKIP은 빠르게 넘겨요.</p></div></div>`);
-  modal.appendChild(box);
-  box.querySelectorAll('input').forEach(i => i.oninput = () => {
-    opt[i.dataset.k] = Number(i.value); localStorage.setItem('aol.opt', JSON.stringify(opt));
-    if (i.dataset.k === 'auto') i.parentElement.firstChild.textContent = `자동 진행 대기 (${opt.auto}초) `;
-  });
-  $('.close-x', box).onclick = () => box.remove();
-}
-function menuPanel() {
-  const box = el(`<div class="center veil"><div class="card" style="width:min(380px,100%)"><button class="close-x">✕</button>
-    <div class="kicker">♥ MENU</div><h2>메뉴</h2><div class="menu" style="width:100%"></div></div></div>`);
-  modal.appendChild(box);
-  const m = $('.menu', box);
-  [['설정', settingsPanel], ['타이틀로 (자동 저장)', () => { autoSave(); goTitle(); }]].forEach(([t, f]) => {
-    const b = el(`<button>${t}</button>`); b.onclick = () => { box.remove(); f(); }; m.appendChild(b);
-  });
-  $('.close-x', box).onclick = () => box.remove();
-}
-$('#toolbar').addEventListener('click', e => {
-  const a = e.target.closest('button'); if (!a) return;
-  e.stopPropagation();
-  const act = a.dataset.act;
-  if (act === 'auto' || act === 'skip') setMode(act);
-  else { if (mode) setMode(mode); ({ log: logPanel, save: () => slotPanel('save'), load: () => slotPanel('load'), menu: menuPanel })[act](); }
-});
-// 배경을 눌러도 대사 넘기기
-stage.addEventListener('click', e => {
-  if (e.target === stage || e.target.closest('#bg,#vignette,#particles')) {
-    if (!dialog.hidden && keyHandler && !layer.querySelector('.choice,.btn,input') && !modal.children.length) keyHandler();
+async function slotIntro(newDay) {
+  hud(true);
+  const info = WD.dayInfo(W, S), slot = WD.curSlot(W, S);
+  if (newDay) {
+    ST.render({ bg: '', chars: [] }, sceneCtx());
+    await banner(`<div class="route">DAY ${S.day}</div><h2>${dateLabel(S.day)} (${esc(info.weekday)})</h2>
+      ${info.event ? `<div class="day">${esc(info.event.name)}</div>` : ''}<div class="lv">${WEATHER_ICON[info.weather] || ''} ${esc(info.weatherName)} · 남은 날 ${R.period.days - S.day}</div>`, 1500);
   }
-});
+  if (slot.auto) await banner(`<div class="label">${esc(slot.name)}</div>`, 900);
+}
+async function dayEnd() {
+  const met = W.playable.filter(c => S.rel[c].metDay === S.day).map(charName);
+  const tomorrow = S.promises.filter(p => p.day === S.day + 1);
+  await card(`<div class="kicker">D${S.day} · 하루 끝</div><h2>${dateLabel(S.day)} 저녁</h2>
+    <p>${met.length ? '오늘 만난 사람: ' + met.map(esc).join(', ') : '오늘은 아무와도 깊게 이야기하지 않았다.'}</p>
+    ${tomorrow.length ? `<p>내일 약속: ${tomorrow.map(p => esc(charName(p.char)) + ' (' + esc(slotName(p.day, p.slot)) + ')').join(', ')}</p>` : ''}
+    <p class="src">하루가 끝나면 자동 저장돼요.</p>`, [S.day >= R.period.days ? '마지막 날을 마친다' : '다음 날로']);
+}
 
-// ------------------------------------------------------------------ 큰 흐름
-async function run(flow) {
-  try { await flow(); } catch (e) { if (e !== ABORT) console.error(e); else return; }
+async function playLoop() {
+  let lastDay = 0, lastSlot = -1;
+  while (S.phase === 'play') {
+    const newDay = S.day !== lastDay;
+    if (newDay || S.slotIndex !== lastSlot) { await slotIntro(newDay); lastDay = S.day; lastSlot = S.slotIndex; }
+    const slot = WD.curSlot(W, S);
+    // 1. 시간대 시작 자동 이벤트 (약속·필수·행사·메시지)
+    const st = EV.slotStart(W, S);
+    if (st) {
+      let c = st.choices[0];
+      if (st.choices.length > 1) {
+        const i = await choose(st.choices.map(x => x.via === 'promise' ? `♥ ${charName(x.promise.char)}와의 약속` : (x.ev.menu || x.ev.title)), { ask: '누구와 함께할까?' });
+        c = st.choices[i];
+      }
+      const r = await playEvent(c.ev, c.via, c);
+      if (r.endSlot) { nextSlot(); continue; }
+    }
+    // 2. 수업·저녁은 지나감
+    if (slot.dayEnd) { await dayEnd(); nextSlot(); autoSave(); continue; }
+    if (slot.auto || S.ap <= 0) { nextSlot(); continue; }
+    // 3. 자유행동
+    let res;
+    canSave = true;
+    try { res = !S.location ? await mapScreen() : await placeScreen(S.location); } finally { canSave = false; }
+    if (res.type === 'next') { nextSlot(); continue; }
+    if (res.type === 'map') { S.location = ''; continue; }
+    if (res.type === 'loc') {
+      S.location = res.id;
+      if (!entered.has(res.id)) {
+        entered.add(res.id);
+        const pe = EV.placeEvent(W, S, res.id);
+        if (pe) { const r = await playEvent(pe, 'place'); if (r.endSlot) { nextSlot(); continue; } }
+      }
+      continue;
+    }
+    if (res.type === 'item') {
+      const r = await doItem(res.item);
+      if (r.endSlot) nextSlot();
+    }
+  }
+  await endingPhase();
+}
+
+// ------------------------------------------------------------------ 엔딩
+async function endingPhase() {
+  hud(false);
+  ST.render({ bg: '', chars: [] }, sceneCtx());
+  for (const ev of EV.finalEvents(W, S)) await playEvent(ev, 'final');
+  hud(false);
+  const cands = EV.endingCandidates(W, S);
+  let who = '';
+  if (cands.length === 1) who = cands[0];
+  else if (cands.length > 1) {
+    const i = await choose([...cands.map(c => charName(c) + '에게 간다'), '아무에게도 가지 않는다'], { ask: '마지막 날, 누구에게 갈까?' });
+    who = cands[i] || '';
+  }
+  const end = who ? EV.endingFor(W, S, who) : EV.commonEnding(W, S);
+  if (end.ev) await playEvent(end.ev, 'ending');
+  hud(false);
+  S.ending = { char: end.char, grade: end.grade, event: end.ev ? end.ev.id : '' };
+  S.phase = 'done';
+  SV.addRecord(store, { name: S.player.name, char: end.char || '', grade: end.grade, event: S.ending.event });
+  SV.unlockEnding(album, end.char, end.grade); saveAlbum();
+  const label = { TRUE: 'TRUE END', NORMAL: 'NORMAL END', BAD: 'BAD END', FRIENDSHIP: 'FRIENDSHIP END', NORMAL_LIFE: 'NORMAL END' }[end.grade];
+  await card(`<div class="ending-card ${end.grade}" style="text-align:center"><div class="kicker">${end.char ? esc(charName(end.char)) : '공통'}</div>
+    <h2>${label}</h2><p>${end.ev ? esc(end.ev.title) : '[PLACEHOLDER] 엔딩 이벤트가 아직 없어요'}</p></div>`, ['타이틀로']);
   goTitle();
 }
-function goTitle() {
-  abortAll(); modal.innerHTML = ''; inGame = false; cur = null; place = null;
-  if (mode) setMode(mode);
-  hud(false); titleScreen();
-}
-async function newStory() {
-  if (latestSave()) {
-    const k = await card('<h2>새로 시작할까요?</h2><p>저장된 이야기가 있어요. 새로 시작해도 저장 슬롯은 그대로 남아요.</p>', ['새로 시작', '돌아가기']);
-    if (k === 1) return;
-  }
-  const name = await askName();
-  if (!name) return;
-  G = { name, cur: '', prog: {} }; backlog = [];
-  await playPrologue();
-  const id = await chooseCharacter();
-  if (!id) return;
-  G.prog[id] = newProgress(id);
-  await playRoute(id);
-}
-async function continueFrom(save) {
-  G = { name: save.name, cur: save.cur, prog: save.prog };
-  backlog = [];
-  // v1 저장(글 대본 이전)은 장면 번호가 달라서, 이번 편 처음부터 이어 간다
-  for (const p of Object.values(G.prog)) {
-    p.flags = p.flags || [];
-    if (!save.v && p.scene) { p.scene = 0; toast('예전 저장이라 이번 편 처음부터 이어 가요'); }
-  }
-  let id = G.cur;
-  if (!id || !G.prog[id]) return;
-  if (G.prog[id].ending) {
-    await card(`<h2>${esc(byId[id].name)}과의 이야기는 ${G.prog[id].ending} END로 끝났어요</h2><p>다음 인연을 만나 볼까요?</p>`, ['캐릭터 고르기']);
-    id = await chooseCharacter();
-    if (!id) return;
-    if (!G.prog[id]) G.prog[id] = newProgress(id);
-  }
-  await playRoute(id);
-}
-function loadAndPlay(save) { abortAll(); particles(false); modal.innerHTML = ''; run(() => continueFrom(save)); }
 
-// ------------------------------------------------------------------ 추억 앨범
-async function album() {
-  const save = inGame ? null : latestSave();
-  const prog = inGame ? G.prog : save ? save.prog : null;
-  if (save) G.name = save.name;
-  if (!prog || !Object.keys(prog).length) { await card('<h2>추억 앨범</h2><p>아직 함께한 이야기가 없어요.\n[새로운 이야기]로 시작해 주세요.</p>', ['확인']); return; }
-  showImage(S.albumImage);
-  let tab = 'bond';
-  while (true) {
-    const res = await albumPanel(prog, tab);
-    if (!res) return;
-    tab = res.tab;
-    if (res.replay) {
-      const [id, ep] = res.replay;
-      const temp = newProgress(id, true); cur = temp;
-      await episodeTitle(temp, byId[id].episodes.indexOf(ep) + 1, ep);
-      await playEpisode(temp, ep, 0);
-      hud(false); cur = null; showImage(S.albumImage);
-    } else if (res.typing) {
-      await playTyping(res.typing);
-    } else if (res.review) {
-      await reviewWrong(prog, save);
-    }
+// ------------------------------------------------------------------ 패널: 달력·관계·로그·메뉴
+function calendarPanel() {
+  const head = WD.WEEK.map(d => `<div class="wd">${d}</div>`).join('');
+  const startIdx = WD.WEEK.indexOf(WD.weekday(W, 1));
+  let cells = '<div class="cal-cell blank"></div>'.repeat(startIdx);
+  for (let d = 1; d <= R.period.days; d++) {
+    const info = WD.dayInfo(W, S, d);
+    const pr = S.promises.filter(p => p.day === d);
+    cells += `<div class="cal-cell ${d === S.day ? 'today' : ''} ${d < S.day ? 'past' : ''} ${info.weekend ? 'we' : ''}">
+      <b>${d}</b><small>${dateLabel(d)}</small>
+      ${info.event ? `<span class="tag">${esc(info.event.name)}</span>` : ''}
+      ${info.periodEvents.map(e => `<span class="tag soft">${esc(e.name)} 기간</span>`).join('')}
+      ${pr.map(p => `<span class="tag pr" style="--c:${charColor(p.char)}">♥ ${esc(charName(p.char))} ${esc(slotName(d, p.slot))}</span>`).join('')}
+      ${d === S.day ? `<span class="wx">${WEATHER_ICON[info.weather] || ''}</span>` : ''}</div>`;
   }
+  panel(`<div class="kicker">달력</div><h2>${dateLabel(1)} ~ ${dateLabel(R.period.days)}</h2><div class="cal">${head}${cells}</div>`, 'wide');
 }
-function albumPanel(prog, tab) {
-  const ids = Object.keys(prog);
-  const tabs = [['bond', '함께한 인연'], ['story', '지난 이야기'], ['date', '특별 데이트'], ['mech', '기전 기록'], ['wrong', '오답 복습'], ['result', '학습 결과']];
-  const box = el(`<div class="center veil"><div class="card" style="width:min(820px,100%)"><button class="close-x">✕</button>
-    <div class="kicker">♥ MEMORY ALBUM</div><h2>추억 앨범</h2><div class="tabs"></div><div class="body"></div></div></div>`);
-  layer.appendChild(box);
-  const body = $('.body', box);
-  return wait(done => {
-    const draw = t => {
-      tab = t;
-      $('.tabs', box).innerHTML = tabs.map(([k, n]) => `<button data-t="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('');
-      $('.tabs', box).querySelectorAll('button').forEach(b => b.onclick = () => draw(b.dataset.t));
-      let h = '';
-      if (t === 'bond') h = ids.map(id => {
-        const p = prog[id], c = byId[id];
-        return `<div class="bond"><div class="face" style="background-image:url('${p.ending ? S.endings[id][p.ending].image : c.image}')"></div>
-          <div><b>${esc(c.name)}</b>${p.ending ? `<span class="end-badge ${p.ending}">${p.ending} END</span>` : ''}
-          <div>관계 ${relation(p.love)} · 호감도 ${p.love} / ${R.maxLove}</div>
-          <div class="src">지난 에피소드 ${p.episodes_done.length} / ${c.episodes.length}${p.ending ? ' · “' + esc(fill(S.endings[id][p.ending].title)) + '”' : ''}</div></div></div>`;
-      }).join('');
-      if (t === 'story') {
-        const list = ids.flatMap(id => prog[id].episodes_done.map(ep => [id, ep]));
-        h = list.length ? list.map(([id, ep], i) => `<button class="list-btn" data-r="${i}">${esc(byId[id].name)} · ${esc(S.episodes[ep].label || '')} ${esc(fill(S.episodes[ep].title))}</button>`).join('')
-          + '<p class="src">다시 보기는 호감도·학습 기록을 바꾸지 않아요.</p>' : '<p>아직 끝낸 에피소드가 없어요.</p>';
-        body.innerHTML = h;
-        body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { box.remove(); done({ tab, replay: list[b.dataset.r] }); });
-        return;
-      }
-      if (t === 'date') {
-        const list = ids.flatMap(id => prog[id].typing_unlocked);
-        h = list.length ? list.map(m => `<button class="list-btn" data-m="${m}">♥ ${esc(S.mechanisms[m].name)}</button>`).join('') + '<p class="src">다시 하기는 호감도를 바꾸지 않아요.</p>'
-          : '<p>아직 만난 특별 데이트가 없어요.</p>';
-        body.innerHTML = h;
-        body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { box.remove(); done({ tab, typing: b.dataset.m }); });
-        return;
-      }
-      if (t === 'mech') h = ids.map(id => {
-        const p = prog[id];
-        return `<h3>${esc(byId[id].name)}에게 배운 기전 (${doneMechs(p).length} / ${mechIds(id).length})</h3>` + mechIds(id).map(m => {
-          const done = mechDone(p, m), mm = S.mechanisms[m];
-          const ex = done ? questions(id).filter(([, s]) => s.mechanism === m).map(([, s]) => `<p class="src">· ${esc(fill(s.explain || ''))}</p>`).join('') : '';
-          return `<div class="mech ${done ? 'done' : ''}"><b>${done ? '✓' : '○'} ${esc(mm.name)}</b>${ex}${done && mm.source ? `<p class="src">[근거] ${esc(mm.source)}</p>` : ''}</div>`;
-        }).join('');
-      }).join('');
-      if (t === 'wrong') {
-        const n = ids.reduce((a, id) => a + prog[id].wrong.filter(q => !prog[id].reviewed.includes(q)).length, 0);
-        h = n ? `<p>처음에 틀렸던 문제 ${n}개를 다시 풀어 봐요. 맞히면 기전 학습에 반영돼요 (최초 정답률은 그대로).</p><button class="btn teal" data-w>오답 복습 시작</button>`
-          : '<p>복습할 오답이 없어요. ♥</p>';
-        body.innerHTML = h;
-        const w = body.querySelector('[data-w]'); if (w) w.onclick = () => { box.remove(); done({ tab, review: true }); };
-        return;
-      }
-      if (t === 'result') h = ids.map(id => {
-        const p = prog[id], c = byId[id], t2 = Object.keys(p.first_result).length, fr = firstRight(p);
-        return `<h3>${esc(c.name)}</h3><div class="stat"><div><b>${accuracy(p)}</b>최초 시도 정답률</div><div><b>${fr} / ${t2}</b>처음에 맞힌 문제</div>
-          <div><b>${p.retry_right.length}</b>재도전 정답</div><div><b>${p.reviewed.length} / ${p.wrong.length}</b>오답 복습</div>
-          <div><b>${p.typing_done.length} / ${p.typing_unlocked.length}</b>특별 데이트</div><div><b>${p.episodes_done.length} / ${c.episodes.length}</b>에피소드</div></div>`;
-      }).join('') + '<p class="src">※ 정답률은 문제 풀이 기록이며, 기전 이해도를 모두 재는 값은 아니에요.</p>';
-      body.innerHTML = h;
-    };
-    draw(tab);
-    $('.close-x', box).onclick = () => { box.remove(); done(null); };
+function relationPanel() {
+  const stages = R.stages.length;
+  const rows = W.playable.map(c => {
+    const r = S.rel[c], ch = W.chars[c];
+    const k = WD.stageIndex(W, r.affection);
+    const known = r.met > 0;
+    const pic = ST.pathOf(ch.card);
+    const pr = S.promises.filter(p => p.char === c);
+    return `<div class="bond ${known ? '' : 'unknown'}" style="--c:${ch.color}"><div class="face" style="background-image:url('${pic}')"></div><div>
+      <b style="color:${ch.color}">${known ? esc(ch.name) : '???'}</b>${r.lover ? '<span class="end-badge">연인</span>' : ''}
+      <div class="hearts">${'♥'.repeat(k + 1)}<span class="off">${'♡'.repeat(stages - k - 1)}</span> <span>${known ? esc(R.stages[k].name) : '아직 만나지 않음'}</span></div>
+      ${known && opt.showNumbers ? `<small>호감 ${r.affection} · 신뢰 ${r.trust} · 만남 ${r.met}일 · 데이트 ${r.dates.length}</small>` : ''}
+      ${known ? `<small>${r.contact ? '연락처 ✓' : '연락처 없음'}${r.canConfess ? ' · 고백 가능' : ''}${pr.length ? ' · 약속 ' + pr.map(p => p.day + '일').join(', ') : ''}</small>` : ''}
+    </div></div>`;
+  }).join('');
+  panel(`<div class="kicker">관계</div><h2>사람들</h2>${rows}<p class="src">숫자는 설정에서 켜면 보여요.</p>`);
+}
+function logPanel() {
+  panel(`<div class="kicker">LOG</div><h2>지난 대사</h2><div class="log">${backlog.slice(-80).map(b => `<p>${b.name ? `<b>${esc(b.name)}</b>` : ''}${esc(b.text)}</p>`).join('') || '<p>아직 없어요.</p>'}</div>`);
+  const c = modal.querySelector('.card'); c.scrollTop = c.scrollHeight;
+}
+function settingsPanel() {
+  const box = panel(`<div class="kicker">설정</div><h2>설정</h2><div class="settings">
+    <label>글자 속도 <input type="range" min="10" max="100" value="${opt.speed}" data-k="speed"></label>
+    <label>자동 진행 기다림(초) <input type="range" min="0.5" max="4" step="0.1" value="${opt.auto}" data-k="auto"></label>
+    <label><input type="checkbox" data-k="showNumbers" ${opt.showNumbers ? 'checked' : ''}> 관계 숫자(호감·신뢰) 보기</label></div>`);
+  box.querySelectorAll('input').forEach(i => i.oninput = () => { opt[i.dataset.k] = i.type === 'checkbox' ? i.checked : Number(i.value); saveOpt(); });
+}
+function menuPanel() {
+  const box = panel(`<div class="kicker">메뉴</div><h2>메뉴</h2>
+    <button class="list-btn" data-a="cal">달력</button><button class="list-btn" data-a="rel">관계</button>
+    <button class="list-btn" data-a="save" ${canSave ? '' : 'disabled'}>저장${canSave ? '' : ' (장소를 고르는 화면에서만 할 수 있어요)'}</button>
+    <button class="list-btn" data-a="load">불러오기</button><button class="list-btn" data-a="album">추억 앨범</button>
+    <button class="list-btn" data-a="set">설정</button>${TEST ? '<button class="list-btn" data-a="test">TEST 도구</button>' : ''}
+    <button class="list-btn" data-a="title">타이틀로 (마지막 저장 뒤 진행은 사라져요)</button>`);
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ({ cal: calendarPanel, rel: relationPanel, set: settingsPanel, test: testPanel,
+    save: () => slotPanel('save'), load: () => slotPanel('load'), album: () => albumPanel('ev'),
+    title: () => { modal.innerHTML = ''; goTitle(); } })[b.dataset.a]());
+}
+// ------------------------------------------------------------------ 저장·불러오기
+const slotTitle = s => s === 'auto' ? '자동 저장' : '슬롯 ' + s;
+function autoSave() {
+  if (!S || (S.phase !== 'play' && S.phase !== 'ending')) return;
+  S.entered = [];
+  SV.save(store, W, S, 'auto', S.phase === 'ending' ? '마지막 날 밤' : `${S.day}일 아침`);
+  toast('자동 저장했어요');
+}
+function saveTo(slot) {
+  S.entered = [...entered];
+  const where = S.location ? (W.locs[S.location] || {}).name || '' : '';
+  SV.save(store, W, S, slot, `${S.day}일 ${slotName(S.day, S.slot)}${where ? ' · ' + where : ''}`);
+  toast(`${slotTitle(slot)}에 저장했어요`);
+}
+function slotPanel(kind) {
+  const saving = kind === 'save';
+  const slots = SV.SLOTS.filter(s => !saving || s !== 'auto');
+  const box = panel(`<div class="kicker">${saving ? '저장' : '불러오기'}</div><h2>${saving ? '어디에 저장할까?' : '어느 기록을 불러올까?'}</h2>
+    ${slots.map(s => { const d = SV.read(store, s); return `<button class="list-btn slot" data-s="${s}" ${!saving && !d ? 'disabled' : ''}>
+      <b>${slotTitle(s)}</b><span>${d ? `${esc(d.player.name || '')} · D${d.day} · ${esc(d.label)}<small>${new Date(d.time).toLocaleString('ko-KR')}</small>` : '비어 있음'}</span></button>`; }).join('')}
+    <p class="src">${saving ? '이미 있는 슬롯은 두 번 눌러야 덮어써요.' : '하루가 끝날 때마다 자동 저장돼요.'}${TEST ? ' (TEST 모드 저장은 정식 저장과 따로 보관)' : ''}</p>`);
+  box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const s = b.dataset.s;
+    if (saving) {
+      if (!canSave) return toast('지금은 저장할 수 없어요');
+      if (SV.read(store, s) && !b.classList.contains('warn')) { b.classList.add('warn'); b.querySelector('span').textContent = '한 번 더 누르면 덮어써요'; return; }
+      saveTo(s); slotPanel('save');
+    } else loadGame(SV.read(store, s));
   });
 }
-async function reviewWrong(prog, save) {
-  for (const id of Object.keys(prog)) {
-    const p = prog[id];
-    for (const qid of p.wrong.slice()) {
-      if (p.reviewed.includes(qid)) continue;
-      const pair = questions(id).find(([q]) => q === qid); if (!pair) continue;
-      const [, s, node] = pair;
-      await say('복습', node.text, { whole: true });
-      const n = await choose(s.options, { quiz: true, badge: '오답 복습' });
-      const right = n === s.answer;
-      await explain(s, right);
-      if (right) { p.reviewed.push(qid); if (!p.solved.includes(qid)) p.solved.push(qid); }
-    }
-  }
-  hideDialog();
-  // 저장 파일에도 반영
-  if (save) { const k = ['auto', 1, 2, 3].find(x => { const d = readSlot(x); return d && d.time === save.time; }); if (k) { save.prog = prog; localStorage.setItem(KEY + k, JSON.stringify(save)); } }
-  else autoSave();
-  toast('복습 결과를 저장했어요');
+function loadGame(data) {
+  let res;
+  try { res = SV.deserialize(W, data); } catch (e) { toast(e.message); return; }
+  abortAll(); setMode('');
+  S = res.S; backlog = []; entered.clear(); (S.entered || []).forEach(x => entered.add(x));
+  if (res.warnings.length) toast('데이터가 바뀌어 일부 기록을 정리했어요: ' + res.warnings.join(' / '));
+  else toast('불러왔어요');
+  run(playLoop);
 }
+
+// ------------------------------------------------------------------ 추억 앨범 (저장 슬롯과 상관없이 쌓임)
+const GRADE_NAME = { TRUE: 'TRUE END', NORMAL: 'NORMAL END', BAD: 'BAD END', FRIENDSHIP: 'FRIENDSHIP END', NORMAL_LIFE: 'NORMAL END' };
+const RESULT_NAME = { success: '성공', partial: '부분', fail: '실패' };
+function albumPanel(tab) {
+  const cat = SV.catalog(W);
+  const tabs = [['ev', '이벤트'], ['img', '그림'], ['end', '엔딩'], ['study', '복습'], ['rec', '기록']];
+  let body = '';
+  if (tab === 'ev') {
+    const rank = k => k === '이야기' ? 0 : W.chars[k] ? 1 + W.playable.indexOf(k) / 100 : k === '그룹' ? 2 : k === '행사' ? 3 : k === '엔딩' ? 5 : 4;
+    const secs = Object.entries(cat.sections).sort((x, y) => rank(x[0]) - rank(y[0]));
+    body = secs.map(([sec, evs]) => {
+      const got = evs.filter(e => album.events.includes(e.id)).length;
+      return `<h3>${esc(W.chars[sec] ? charName(sec) : sec)} <small>${got} / ${evs.length}</small></h3><div class="alb-list">${evs.map(e => album.events.includes(e.id)
+        ? `<div class="alb-ev on"><span>${esc(e.title)}</span>${S ? '' : `<button class="mini" data-replay="${e.id}">다시 보기</button>`}</div>`
+        : '<div class="alb-ev">？？？</div>').join('')}</div>`;
+    }).join('') || '<p>아직 앨범에 남는 이벤트가 없어요.</p>';
+    if (S && secs.length) body += '<p class="src">다시 보기는 타이틀 화면의 앨범에서 할 수 있어요.</p>';
+  } else if (tab === 'img') {
+    body = `<div class="alb-grid">${cat.images.map(im => album.images.includes(im.path)
+      ? `<button class="alb-img" data-img="${esc(im.path)}" style="background-image:url('${ST.pathOf(im.path)}')"></button>`
+      : '<div class="alb-img locked">？</div>').join('')}</div>${cat.images.length ? '' : '<p>아직 앨범에 남는 그림이 없어요.</p>'}`;
+  } else if (tab === 'end') {
+    const rows = W.playable.map(c => [charName(c), c, ['TRUE', 'NORMAL', 'BAD']]);
+    rows.push(['공통', '공통', ['FRIENDSHIP', 'NORMAL_LIFE']]);
+    body = rows.map(([nm, key, gs]) => `<div class="alb-end"><b>${esc(nm)}</b>${gs.map(g => `<span class="${album.endings.includes(key + ':' + g) ? 'on ' + g : ''}">${album.endings.includes(key + ':' + g) ? GRADE_NAME[g] : '？？？'}</span>`).join('')}</div>`).join('');
+  } else if (tab === 'study') {
+    const Q = W.quiz, byMech = {};
+    Object.values(Q.questions).forEach(q => (byMech[q.mechanism] = byMech[q.mechanism] || []).push(q));
+    const badge = k => { const r = album.review[k]; return r && r.best ? `<em class="rb ${r.best}">${RESULT_NAME[r.best] || ''}</em>` : ''; };
+    body = '<p class="src">게임 밖에서 문제은행을 다시 풀어 봐요. 결과는 게임 진행에 영향이 없어요.</p>' + Object.entries(byMech).map(([m, qs]) => `<h3>${esc((Q.mechanisms[m] || {}).name || m)}</h3><div class="alb-list">
+      ${qs.map(q => `<button class="list-btn mini-row" data-q="${esc(q.id)}">${esc(fill(q.ask || q.id)).slice(0, 44)}${badge('quiz:' + q.id)}</button>`).join('')}
+      ${Q.typing[m] ? `<button class="list-btn mini-row" data-t="${esc(m)}">⌨ 용어 타이핑 (${Q.typing[m].items.length}개)${badge('typing:' + m)}</button>` : ''}</div>`).join('');
+  } else if (tab === 'rec') {
+    const recs = SV.records(store).slice().reverse();
+    body = recs.length ? `<div class="alb-list">${recs.map(r => `<div class="alb-ev on"><span>${esc(r.name || '')} · ${r.char ? esc(charName(r.char)) : '공통'} ${GRADE_NAME[r.grade] || r.grade}</span><small>${new Date(r.time).toLocaleDateString('ko-KR')}</small></div>`).join('')}</div>` : '<p>아직 본 엔딩이 없어요.</p>';
+  }
+  const box = panel(`<div class="kicker">추억 앨범</div><h2>앨범</h2>
+    <div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`, 'wide');
+  box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => albumPanel(b.dataset.tab));
+  box.querySelectorAll('[data-img]').forEach(b => b.onclick = () => {
+    const v = el(`<div class="center veil alb-view"><img src="${ST.pathOf(b.dataset.img)}" alt=""></div>`);
+    v.onclick = () => v.remove(); modal.appendChild(v);
+  });
+  box.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => run(() => replay(W.events[b.dataset.replay])));
+  const study = async (kind, id) => {
+    modal.innerHTML = '';
+    const def = EV.minigameDef(W, kind === 'quiz' ? '퀴즈' : '타이핑', id);
+    const r = await window.AOLMinigame.play(def, { kind, id, title: kind === 'quiz' ? '복습 퀴즈' : '복습 타이핑', intro: '' }, mgUI);
+    if (r !== 'skip') { SV.recordReview(album, kind + ':' + id, r); saveAlbum(); }
+    albumPanel('study');
+  };
+  box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => run(() => study('quiz', b.dataset.q)));
+  box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => run(() => study('typing', b.dataset.t)));
+}
+// 다시 보기: 임시 상태로 이벤트만 재생 (진짜 저장·앨범·관계에는 영향 없음). 타이틀에서만
+async function replay(ev) {
+  const lastName = (SV.records(store).slice(-1)[0] || {}).name || '나';
+  abortAll(); layer.innerHTML = '';
+  replaying = true;
+  S = WD.newState(W, { name: lastName, seed: 1 });
+  try { await playEvent(ev, 'replay'); } finally { replaying = false; }
+  goTitle(); albumPanel('ev');
+}
+
+function mgSamples() {
+  const out = Object.values(W.minigames).map(d => ({ kind: d.kind === 'order' ? '순서' : '타이밍', id: d.id, label: `${d.kind === 'order' ? '순서' : '타이밍'} · ${d.id}`, def: d }));
+  const q = Object.keys(W.quiz.questions)[0], t = Object.keys(W.quiz.typing)[0];
+  if (q) out.push({ kind: '퀴즈', id: q, label: '퀴즈 · ' + q, def: EV.minigameDef(W, '퀴즈', q) });
+  if (t) out.push({ kind: '타이핑', id: t, label: '타이핑 · ' + t, def: EV.minigameDef(W, '타이핑', t) });
+  return out;
+}
+// TEST 모드 도구 — 화면 확인을 빠르게 (정식 게임에는 안 보임)
+function testPanel() {
+  const box = panel(`<div class="kicker">TEST 도구</div><h2>시험용</h2><p class="src">TEST 모드에서만 보여요.</p>
+    <label>날짜 건너뛰기 <input type="number" min="${S.day + 1}" max="${R.period.days}" value="${Math.min(S.day + 1, R.period.days)}" data-day style="width:5em"></label>
+    <button class="list-btn" data-a="jump">그 날 아침으로 (사이 이벤트는 건너뜀)</button>
+    ${W.playable.map(c => `<button class="list-btn" data-love="${c}">${esc(charName(c))} 호감 +10 · 만남 처리</button>`).join('')}
+    <button class="list-btn" data-a="end">바로 엔딩 단계로</button>
+    <h3>미니게임 바로 해 보기 (결과는 게임에 안 남음)</h3>
+    ${mgSamples().map((m, i) => `<button class="list-btn" data-mg="${i}">${esc(m.label)}</button>`).join('')}`);
+  box.querySelectorAll('[data-mg]').forEach(b => b.onclick = async () => {
+    const m = mgSamples()[Number(b.dataset.mg)];
+    modal.innerHTML = '';
+    const r = await window.AOLMinigame.play(m.def, { kind: m.kind, id: m.id, title: m.label, intro: '' }, mgUI);
+    toast('결과: ' + r);
+  });
+  const restart = () => { modal.innerHTML = ''; abortAll(); run(playLoop); };
+  box.querySelector('[data-a=jump]').onclick = () => {
+    const d = Number(box.querySelector('[data-day]').value);
+    while (S.phase === 'play' && S.day < d) nextSlot();
+    S.location = ''; restart();
+  };
+  box.querySelectorAll('[data-love]').forEach(b => b.onclick = () => {
+    const c = b.dataset.love; WD.changeRel(W, S, c, 'affection', 10); WD.meet(W, S, c); toast(`${charName(c)} 호감 ${S.rel[c].affection}`);
+  });
+  box.querySelector('[data-a=end]').onclick = () => { S.phase = 'ending'; restart(); };
+}
+$('#toolbar').onclick = e => {
+  const a = e.target.closest('button'); if (!a) return;
+  ({ log: logPanel, auto: () => setMode('auto'), skip: () => setMode('skip'), cal: calendarPanel, rel: relationPanel, menu: menuPanel })[a.dataset.act]();
+};
 
 // ------------------------------------------------------------------ 타이틀
-function titleScreen() {
-  clearLayer(); hideDialog(); showImage(S.titleImage); particles(true);
-  const has = !!latestSave();
+function goTitle() {
+  abortAll(); hud(false); setMode(''); S = null;
+  ST.render({ bg: R.titleImage || 'common/title', chars: [] }, { tag: 'day', weather: 'sunny' });
   const box = el(`<div class="title-screen"><div class="title-box">
-    <div class="sub">학습용 연애 시뮬레이션</div>
-    <h1>장기연애<small>臟器戀愛 : Anatomy of Love</small></h1>
-    <p class="tag">전학생인 내가 심장군·폐군·신장군과 가까워지는 동안,<br>대화 속 문제를 풀며 생리학 기전을 익히는 이야기.</p>
+    <div class="sub">ANATOMY OF LOVE 2.0</div>
+    <h1>장기연애<small>臟器戀愛 · 인연고등학교</small></h1>
+    <p class="tag">전학 온 첫날부터 ${R.period.days}일. 누구와 시간을 보낼지는 네가 정한다.</p>
+    ${!hasContent && !TEST ? `<p class="notice">2.0 정식 이야기를 준비하고 있어요. 지금은 이전 버전(v1)을 플레이하거나, 시스템 시험용 TEST 모드를 볼 수 있어요.</p>` : ''}
+    ${TEST ? `<p class="notice test">TEST 모드 — 화면에 나오는 이야기는 시스템 시험용 임시 데이터예요 (정식 시나리오 아님).</p>` : ''}
     <div class="menu">
-      <button data-k="new">새로운 이야기</button>
-      <button data-k="cont" ${has ? '' : 'disabled'}>이어하기</button>
-      <button data-k="load" ${has ? '' : 'disabled'}>불러오기</button>
-      <button data-k="album">추억 앨범</button>
-      <button data-k="opt">설정</button>
-    </div></div>
-    <div class="title-foot">원작: 데이터프로그래밍 8조 파이썬 게임 · 기전 근거 OpenStax A&amp;P 2e · 콘텐츠 상태 ${esc(S.contentStatus)}</div></div>`);
+      ${hasContent || TEST ? '<button data-a="new">새로 시작</button>' : '<button data-a="test">TEST 모드로 보기</button>'}
+      <button data-a="cont" ${SV.latest(store) ? '' : 'disabled'}>이어하기</button>
+      <button data-a="load">불러오기</button>
+      <button data-a="album">추억 앨범</button>
+      <button data-a="v1">이전 버전 (v1) 플레이</button>
+      <button data-a="set">설정</button>
+    </div></div><div class="title-foot">${TEST ? 'TEST 데이터' : 'DRAFT'} · v1은 /v1/ 에 그대로 보존</div></div>`);
   layer.appendChild(box);
-  box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-    const k = b.dataset.k;
-    if (k === 'opt') return settingsPanel();
-    if (k === 'load') return slotPanel('load');
-    box.remove(); particles(false);
-    if (k === 'new') run(newStory);
-    if (k === 'cont') run(() => continueFrom(latestSave()));
-    if (k === 'album') run(album);
+  box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const a = b.dataset.a;
+    if (a === 'new') run(newGame);
+    if (a === 'test') location.search = '?test=1';
+    if (a === 'v1') location.href = 'v1/';
+    if (a === 'set') settingsPanel();
+    if (a === 'cont') { const l = SV.latest(store); if (l) loadGame(l.data); }
+    if (a === 'load') slotPanel('load');
+    if (a === 'album') albumPanel('ev');
   });
 }
+function askName() {
+  const box = el(`<div class="center veil"><div class="card"><div class="kicker">전학생</div><h2>이름을 알려 줘</h2>
+    <p>인연고등학교 2학년으로 전학 온 너의 이름.</p><input class="name-in" maxlength="8" placeholder="이름 (8자까지)">
+    <div class="row"><button class="btn">시작</button></div></div></div>`);
+  layer.appendChild(box);
+  const inp = box.querySelector('input');
+  setTimeout(() => inp.focus({ preventScroll: true }), 50);
+  return wait(done => {
+    const go = () => { const v = inp.value.trim(); if (!v) { inp.focus(); toast('이름을 적어 주세요'); return; } box.remove(); done(v); };
+    box.querySelector('.btn').onclick = go;
+    inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+}
+async function newGame() {
+  layer.innerHTML = '';
+  const name = await askName();
+  S = WD.newState(W, { name });
+  backlog = []; entered.clear();
+  await playLoop();
+}
 
-preload([S.titleImage, S.prologue.image, ...S.characters.map(c => c.image)]);
-titleScreen();
+goTitle();
 })();

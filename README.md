@@ -8,28 +8,30 @@
 - 규칙(호감도, 엔딩 TRUE 45 + 필수 기전 / NORMAL 30, 타이핑 채점)은 원작과 같다.
 - 기전 근거: OpenStax Anatomy & Physiology 2e. 콘텐츠 상태 DRAFT(수업 자료 쪽 대조 진행 중).
 
-## 기능
-- 타이틀, 이름 입력, 프롤로그, 캐릭터 선택(12명 중 3명 공략 가능)
-- 대화창(글자 출력, 클릭·Enter·Space로 넘기기), AUTO, SKIP, LOG
-- 연애 선택지, 기전 문제(재도전, 해설·근거 카드), 특별 데이트 타이핑
-- 엔딩 3종과 학습 결과, 추억 앨범(인연·다시 보기·특별 데이트·기전 기록·오답 복습·학습 결과)
-- 저장: 자동 저장 + 슬롯 3개 (브라우저 localStorage)
+> **2.0 개편(자유행동형) 진행 중.** 정식 시나리오는 준비 중이라 첫 화면에서 이전 버전(v1)이나 시스템 시험용 TEST 모드(`?test=1`)를 고를 수 있다. 계획·규격: `docs/REFACTOR_PLAN.md`, `docs/EVENT_SCHEMA.md`, 시나리오 양식: `docs/SCENARIO_TEMPLATE.md`.
 
-## 구조
+- **v1 (루트 선택형) 플레이:** https://webgame-kr.github.io/anatomy-of-love/v1/ — 원작 대본·문제·규칙 그대로 (`v1/` 폴더, git 태그 `v1.0`)
+
+## 2.0 구조
 | 파일 | 내용 |
 |---|---|
-| `index.html` | 화면 틀 |
-| `css/style.css` | 디자인 |
-| `js/game.js` | 엔진 (대본을 읽어 진행) |
-| `js/script.js` | 글 대본 읽기 도구 |
-| `data/game.json` | 캐릭터 목록·규칙 |
-| `data/script/female/` | 대본 (프롤로그, 캐릭터별 에피소드·엔딩 글 파일) |
-| `data/quiz/` | 캐릭터별 기전·문제·해설·근거·타이핑 |
-| `img/` | 그림 57장 (WebP 1280×960) |
-| `tools/check_script.js` | 대본 점검 도구 |
-| `docs/기획서.md` | 개편 기획·세계관·캐릭터 설정 |
-| `docs/대본_쓰는_법.md` | 대본 문법 |
+| `index.html` · `css/style.css` | 16:9 화면 틀·디자인 |
+| `js/cond.js` | 조건식 (`호감.heart >= 10 그리고 기록 x`) |
+| `js/world.js` | 달력·시간대·행동 포인트·날씨·행사·캐릭터 일정·장소·행동·약속 |
+| `js/events.js` | 이벤트 읽기·발생·우선순위·효과·엔딩 판정 |
+| `js/data.js` | `data/index.json`에 적힌 파일 불러오기 |
+| `js/stage.js` | 그림 층 (배경 → 스탠딩 3자리 → CG) |
+| `js/game.js` | 화면과 진행 (자유행동·이벤트·달력·관계·엔딩) |
+| `js/script.js` | 정의 파일 읽기 (+ v1 대본 문법) |
+| `data/config/rules.json` | 기간·AP·관계 단계 등 숫자 (바꾸면 바로 반영) |
+| `data/characters/` · `data/locations/` | 캐릭터·장소 정의 |
+| `data/test/` | TEST 데이터 (정식 아님, `?test=1`에서만) |
+| `data/quiz/` | 문제은행 (v1 문제 44개) |
+| `data/legacy/v1/` | v1 대본 보존 (2.0은 읽지 않음) |
+| `img/` | 그림 57장 (v1 4:3 그대로) |
 
-대본을 고친 뒤: `node tools/check_script.js` → `오류 없음 ✓` 확인
+데이터 파일을 넣거나 뺀 뒤: `node tools/build_index.js`, 그림을 넣거나 뺀 뒤: `node tools/build_assets.js`
+
+시험: `node tools/test_world.js` · `node tools/test_events.js` · `node tools/simulate.js` · (v1 대본) `node tools/check_script.js`
 
 로컬 실행: `python -m http.server 3800` 후 http://localhost:3800 (파일을 불러오므로 더블클릭으로는 안 열림)

@@ -1,0 +1,34 @@
+// 학교 밖 장소 — 초기값 (docs/EVENT_SCHEMA.md 3-5)
+
+== 장소 park
+이름: 학교 근처 공원
+구역: 외출
+열림: weekend
+배경: park
+옛그림: lung/park_walk
+
+== 장소 cafe
+이름: 카페
+구역: 외출
+열림: weekend
+배경: cafe
+옛그림: kidney/cafe_normal
+
+== 장소 downtown
+이름: 시내
+구역: 외출
+열림: weekend
+배경: downtown
+
+== 장소 night_road
+이름: 밤길
+구역: 외출
+열림:
+배경: night_road
+옛그림: heart/night_walk
+
+== 장소 home
+이름: 내 방
+구역: 기타
+열림:
+배경: home

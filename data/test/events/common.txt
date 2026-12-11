@@ -1,0 +1,89 @@
+// [TEST] 엔진 시험용 공통 이벤트 — 정식 시나리오 아님 (정식은 ChatGPT가 data/events/에 작성)
+
+@이벤트 test_transfer
+@종류 공통
+@제목 [TEST] 전학 첫날
+@발생 자동
+@필수 예
+@날짜 1
+@시간 commute
+@장소 classroom
+@등장 heart
+@테스트
+@캐릭터 heart 기본 왼쪽
+: [TEST] 전학 첫날 자동 이벤트. ({name})
+? heart: [TEST] 보기를 고르세요.
+- [TEST] 호감 +2 보기 [+2] [기록 test_flag_a]
+- [TEST] 아무 일 없는 보기
+@연락처 heart
+@다음이벤트 test_followup 다음시간
+: [TEST] 끝.
+
+@이벤트 test_followup
+@종류 공통
+@제목 [TEST] 예약된 이어지는 이벤트
+@발생 자동
+@조건 기록 test_never_set
+@테스트
+: [TEST] @다음이벤트로만 일어나는 이벤트.
+
+@이벤트 test_sports_open
+@종류 특별
+@제목 [TEST] 체육대회 오전
+@발생 자동
+@행사 sports_day
+@시간 sports_am
+@장소 sports_field
+@등장 heart, lung, kidney
+@비용 전부
+@테스트
+: [TEST] 체육대회 자동 이벤트. 미니게임 시험.
+[미니게임 타이밍 test_relay] [TEST] 계주
+소개> [TEST] 타이밍 미니게임 자리.
+성공> @호감 heart +5
+부분> : [TEST] 부분 성공.
+실패> : [TEST] 실패.
+건너뜀> : [TEST] 건너뜀.
+
+@이벤트 test_evening_msg
+@종류 메시지
+@제목 [TEST] 저녁 메시지
+@발생 자동
+@시간 evening
+@조건 연락처 heart
+@반복 하루1
+@화면 메시지
+@테스트
+heart: [TEST] 저녁 메시지 자리.
+
+@이벤트 test_final_day
+@종류 공통
+@제목 [TEST] 최종 고백일
+@발생 최종
+@테스트
+: [TEST] 마지막 날.
+[만약 호감.heart >= 10] @고백가능 heart
+[만약 호감.lung >= 10] @고백가능 lung
+[만약 호감.kidney >= 10] @고백가능 kidney
+? : [TEST] 고백할까?
+- [TEST] 심장군에게 고백 [만약 고백가능 heart]
+  @고백 heart 수락
+- [TEST] 폐군에게 고백 [만약 고백가능 lung]
+  @고백 lung 수락
+- [TEST] 신장군에게 고백 [만약 고백가능 kidney]
+  @고백 kidney 수락
+- [TEST] 하지 않는다
+
+@이벤트 test_common_friend
+@종류 엔딩
+@엔딩 공통 FRIENDSHIP
+@제목 [TEST] 우정 엔딩
+@테스트
+: [TEST] 우정 엔딩 자리.
+
+@이벤트 test_common_normal
+@종류 엔딩
+@엔딩 공통 NORMAL_LIFE
+@제목 [TEST] 평범한 학교생활
+@테스트
+: [TEST] 일반 엔딩 자리.

@@ -1,0 +1,45 @@
+// [TEST] 엔진 시험용 행동 — 정식 행동 목록 아님 (ChatGPT가 data/actions/에 작성)
+
+== 행동 talk
+이름: [TEST] {캐릭터}에게 말 걸기
+종류: 개인
+비용: 1
+장소: 전체
+대상: 각자
+보상: 호감 +1
+반복감소: 예
+
+== 행동 lunch_together
+이름: [TEST] {캐릭터}와 점심 먹기
+종류: 개인
+비용: 1
+장소: classroom, rooftop, council_room
+시간: lunch
+대상: 각자
+조건: 단계.{대상} >= 지인
+보상: 호감 +2
+반복감소: 예
+
+== 행동 group_exercise
+이름: [TEST] 다 같이 운동하기
+종류: 그룹
+비용: 1
+장소: sports_field
+시간: after
+대상: 모두
+최소인원: 2
+보상: 호감 +1, 신뢰 +1
+반복감소: 예
+
+== 행동 study_alone
+이름: [TEST] 혼자 공부하기
+종류: 혼자
+비용: 1
+장소: library
+보상:
+
+== 행동 long_outing
+이름: [TEST] 시내 구경 (오래)
+종류: 혼자
+비용: 3
+장소: downtown

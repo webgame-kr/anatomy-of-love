@@ -1,0 +1,90 @@
+// [TEST] 23장 시험 기준을 채우는 엔진 시험용 이벤트 — 정식 시나리오 아님.
+// 이 파일은 "이벤트 파일을 넣기만 하면 등록된다"는 기준의 시험이기도 함 (엔진 코드 수정 없이 build_index 만 다시 실행)
+
+@이벤트 test_lung_first
+@종류 첫만남
+@제목 [TEST] 폐군 첫 만남
+@발생 장소
+@장소 rooftop
+@등장 lung
+@테스트
+lung: [TEST] 폐군 첫 만남 자리.
+? lung: [TEST] 보기를 고르세요.
+- [TEST] 다정하게 [+2]
+- [TEST] 차갑게 [기록 test_lung_cold]
+
+@이벤트 test_kidney_first
+@종류 첫만남
+@제목 [TEST] 신장군 첫 만남
+@발생 장소
+@장소 council_room
+@등장 kidney
+@테스트
+kidney: [TEST] 신장군 첫 만남 자리.
+? kidney: [TEST] 보기를 고르세요.
+- [TEST] 다정하게 [+2]
+- [TEST] 차갑게 [기록 test_kidney_cold]
+
+@이벤트 test_group_lunch
+@종류 그룹
+@제목 [TEST] 둘과 함께 (그룹)
+@발생 메뉴
+@메뉴 [TEST] 다 같이 운동장 정리
+@장소 sports_field
+@시간 after
+@등장 heart, lung
+@테스트
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 기본 오른쪽
+: [TEST] 그룹 이벤트 — 두 사람 호감이 함께 바뀌는지 시험.
+@호감 heart +1
+@호감 lung +1
+
+@이벤트 test_flag_echo
+@종류 공통
+@제목 [TEST] 어제 고른 보기 기억
+@발생 자동
+@날짜 2~5
+@시간 commute
+@조건 기록 test_flag_a
+@테스트
+: [TEST] 첫날 고른 보기(test_flag_a)가 뒤에 반영되는지 시험.
+
+@이벤트 test_lung_end_true
+@종류 엔딩
+@엔딩 lung TRUE
+@제목 [TEST] 폐 TRUE
+@조건 연인 lung
+@테스트
+: [TEST] 폐 TRUE 엔딩 자리.
+
+@이벤트 test_lung_end_bad
+@종류 엔딩
+@엔딩 lung BAD
+@제목 [TEST] 폐 BAD
+@조건 기록 test_lung_cold
+@테스트
+: [TEST] 폐 BAD 엔딩 자리.
+
+@이벤트 test_kidney_end_true
+@종류 엔딩
+@엔딩 kidney TRUE
+@제목 [TEST] 신장 TRUE
+@조건 연인 kidney
+@테스트
+: [TEST] 신장 TRUE 엔딩 자리.
+
+@이벤트 test_kidney_end_normal
+@종류 엔딩
+@엔딩 kidney NORMAL
+@제목 [TEST] 신장 NORMAL
+@테스트
+: [TEST] 신장 NORMAL 엔딩 자리.
+
+@이벤트 test_kidney_end_bad
+@종류 엔딩
+@엔딩 kidney BAD
+@제목 [TEST] 신장 BAD
+@조건 기록 test_kidney_cold
+@테스트
+: [TEST] 신장 BAD 엔딩 자리.

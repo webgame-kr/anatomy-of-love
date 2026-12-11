@@ -1,0 +1,52 @@
+// [TEST] 엔진 시험용 미니게임 이벤트 — 정식 시나리오 아님. 퀴즈·타이핑은 기존 문제은행(data/quiz)을 그대로 부름
+
+@이벤트 test_study_quiz
+@종류 미니게임
+@제목 [TEST] 퀴즈 미니게임
+@발생 메뉴
+@메뉴 [TEST] 퀴즈 풀기
+@장소 library
+@테스트
+[미니게임 퀴즈 heartep2_q1] [TEST] 퀴즈
+소개> : [TEST] 문제은행 문제를 부르는 자리.
+성공> @호감 heart +3
+성공> : [TEST] 성공 (보너스는 상한 2까지).
+부분> : [TEST] 부분 성공.
+실패> : [TEST] 실패해도 이야기는 이어짐.
+건너뜀> : [TEST] 건너뜀.
+
+@이벤트 test_study_typing
+@종류 미니게임
+@제목 [TEST] 타이핑 미니게임
+@발생 메뉴
+@메뉴 [TEST] 용어 타이핑
+@장소 library
+@테스트
+[미니게임 타이핑 heart.conduction] [TEST] 타이핑
+소개> : [TEST] 문제은행 타이핑 세트를 부르는 자리.
+성공> @호감 heart +3
+부분> : [TEST] 부분 성공.
+실패> : [TEST] 실패.
+
+@이벤트 test_study_order
+@종류 미니게임
+@제목 [TEST] 순서 미니게임
+@발생 메뉴
+@메뉴 [TEST] 순서 맞추기
+@장소 library
+@테스트
+[미니게임 순서 test_order] [TEST] 순서
+성공> @호감 heart +3
+실패> : [TEST] 실패.
+
+@이벤트 test_play_relay
+@종류 미니게임
+@제목 [TEST] 타이밍 미니게임
+@발생 메뉴
+@메뉴 [TEST] 바통 연습
+@장소 sports_field
+@테스트
+[미니게임 타이밍 test_relay] [TEST] 바통 넘기기
+성공> @호감 heart +3
+부분> : [TEST] 부분 성공.
+실패> : [TEST] 실패.

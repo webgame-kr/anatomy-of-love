@@ -1,0 +1,18 @@
+// [TEST] 엔진 시험용 달력·행사 — 정식 날짜 아님 (ChatGPT가 data/config/calendar.txt에 작성)
+
+== 날 1
+행사: transfer_day
+== 날 3
+날씨: 비
+== 날 12
+행사: sports_day
+날씨: 맑음
+
+== 행사 transfer_day
+이름: [TEST] 전학 첫날
+
+== 행사 sports_day
+이름: [TEST] 체육대회
+시간표: sports_am(오전 경기, 1), sports_lunch(점심, 1), sports_pm(오후 경기, 1), evening
+장소: sports_field, classroom
+기간: 8~11

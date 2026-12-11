@@ -1,4 +1,4 @@
-/* 대본 점검 도구 — 대본을 고친 뒤 실행: node tools/check_script.js
+/* v1 옛 대본 점검 도구 — 실행: node tools/check_script.js  (옛 대본은 data/legacy/v1/ 로 옮김. 2.0 이벤트 점검은 node tools/test_events.js)
  * 확인하는 것: 문법 오류(파일:줄), 없는 그림, 없는 문제·기전·타이핑, 쓰이지 않은 문제,
  *             없는 장면 이름(->), 쓰이지 않는 기록, 엔딩 누락,
  *             갈림길 중 한쪽에만 있는 기전 문제(어느 길로 가도 같은 문제를 풀어야 함) */
@@ -11,8 +11,8 @@ const err = m => errors.push(m), warn = m => warns.push(m);
 const tryParse = (fn, ...a) => { try { return fn(...a); } catch (e) { err(e.message); return null; } };
 const imgOk = (p, where) => { if (p && !fs.existsSync(path.join(ROOT, p))) err(`${where}: 그림 없음 ${p}`); };
 
-const game = JSON.parse(rd('data/game.json'));
-const base = `data/script/${game.version}/`;
+const game = JSON.parse(rd('data/legacy/v1/game.json'));
+const base = `data/legacy/v1/script/${game.version}/`;
 imgOk(P.imgPath(game.titleImage), 'game.json'); imgOk(P.imgPath(game.albumImage), 'game.json');
 
 const pr = tryParse(P.parseScene, rd(base + 'prologue.txt'), base + 'prologue.txt');

@@ -1,0 +1,36 @@
+// [TEST] 엔진 시험용 일정 — 정식 일정 아님. 정식 파일은 data/schedules/<캐릭터>.txt (ChatGPT 작성)
+
+== 일정 heart
+기본: -
+평일 commute: classroom
+평일 lunch: classroom
+월,수,금 after: sports_field
+화,목 after: classroom
+행사 sports_day: sports_field
+행사 sports_day sports_lunch: classroom
+주말: -
+
+== 일정 lung
+기본: -
+평일 commute: school_gate
+평일 lunch: rooftop
+월,수,금 after: sports_field
+화,목 after: rooftop
+비 after: science_room
+행사 sports_day: sports_field
+주말: -
+토 weekend 만약 호감.lung >= 25: park
+
+== 일정 kidney
+기본: -
+평일 commute: hallway
+평일 lunch: council_room
+평일 after: council_room
+목 after: library
+행사 sports_day: sports_field
+주말: -
+
+== 일정 nerve
+기본: -
+평일 lunch: council_room
+화,목 after: council_room

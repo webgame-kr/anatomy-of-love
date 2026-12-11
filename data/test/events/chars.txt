@@ -1,0 +1,99 @@
+// [TEST] 엔진 시험용 캐릭터 이벤트 — 정식 시나리오 아님
+
+@이벤트 test_heart_first
+@종류 첫만남
+@제목 [TEST] 심장군 첫 만남
+@발생 장소
+@장소 classroom
+@등장 heart
+@테스트
+heart: [TEST] 장소 이벤트(첫 만남) 자리.
+// [TEST] 앨범 그림 해금 시험용 — 기존 v1 그림을 빌려 씀 (정식 CG 아님)
+@그림 heart/classroom_normal
+: [TEST] 그림이 보이는 자리.
+@그림 끄기
+
+@이벤트 test_heart_talk_a
+@종류 일상
+@제목 [TEST] 심장군 일상 A
+@발생 행동 talk
+@등장 heart
+@테스트
+? heart: [TEST] 일상 A
+- [TEST] +1 [+1]
+- [TEST] 0
+
+@이벤트 test_heart_talk_b
+@종류 일상
+@제목 [TEST] 심장군 일상 B
+@발생 행동 talk
+@등장 heart
+@테스트
+heart: [TEST] 일상 B 자리.
+
+@이벤트 test_heart_menu
+@종류 개인
+@제목 [TEST] 심장군 연습 돕기
+@발생 메뉴
+@메뉴 [TEST] 심장군 연습 돕기
+@장소 sports_field
+@시간 after
+@등장 heart
+@조건 단계.heart >= 지인
+@테스트
+heart: [TEST] 메뉴 이벤트 자리.
+? heart: [TEST] 주말에 만날까?
+- [TEST] 약속한다 [+1]
+  @약속 heart 다음주말 weekend park test_heart_date
+- [TEST] 다음에
+
+@이벤트 test_heart_date
+@종류 데이트
+@제목 [TEST] 심장군 공원 데이트
+@발생 약속
+@등장 heart
+@테스트
+heart: [TEST] 약속 데이트 자리.
+@호감 heart +3
+
+@이벤트 test_lung_rain
+@종류 개인
+@제목 [TEST] 비 오는 날 폐군
+@발생 장소
+@장소 science_room
+@날씨 비
+@등장 lung
+@테스트
+lung: [TEST] 비 오는 날 장소 이벤트 자리.
+
+@이벤트 test_heart_end_true
+@종류 엔딩
+@엔딩 heart TRUE
+@제목 [TEST] 심장 TRUE
+@조건 연인 heart
+@테스트
+: [TEST] 심장 TRUE 엔딩 자리.
+@그림 heart/holding_hand
+: [TEST] 엔딩 그림 자리 (v1 그림 빌림).
+
+@이벤트 test_heart_end_normal
+@종류 엔딩
+@엔딩 heart NORMAL
+@제목 [TEST] 심장 NORMAL
+@테스트
+: [TEST] 심장 NORMAL 엔딩 자리.
+
+@이벤트 test_heart_end_bad
+@종류 엔딩
+@엔딩 heart BAD
+@제목 [TEST] 심장 BAD
+@조건 약속어김 test_heart_date
+@테스트
+: [TEST] 심장 BAD 엔딩 자리.
+
+@이벤트 test_lung_end_normal
+@종류 엔딩
+@엔딩 lung NORMAL
+@제목 [TEST] 폐 NORMAL
+@테스트
+: [TEST] 폐 NORMAL 엔딩 자리.

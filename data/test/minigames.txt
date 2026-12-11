@@ -1,0 +1,14 @@
+// [TEST] 엔진 시험용 미니게임 내용 — 정식 아님 (정식은 ChatGPT가 data/minigames/에 작성)
+
+== 타이밍 test_relay
+설명: [TEST] 막대가 초록 칸에 올 때 누르기
+횟수: 5
+속도: 1.0
+범위: 0.18
+
+== 순서 test_order
+설명: [TEST] 항목을 정해진 순서대로 누르기 (정답: TEST-A → B → C → D)
+항목: TEST-A / TEST-B / TEST-C / TEST-D
+시간: 40
+학습: 예
+근거: [TEST]

@@ -1,0 +1,41 @@
+{
+  "note": "2.0 규칙 수치 (초기값, docs/EVENT_SCHEMA.md 4장). 숫자만 바꾸면 게임에 반영됨",
+  "version": "female",
+  "contentStatus": "DRAFT",
+  "titleImage": "common/title",
+  "albumImage": "common/album",
+  "period": { "days": 28, "startWeekday": "월", "startDateLabel": "4월 1일" },
+  "slots": {
+    "weekday": [
+      { "id": "commute",  "name": "등교 시간", "ap": 1 },
+      { "id": "am_class", "name": "오전 수업", "ap": 0, "auto": true },
+      { "id": "lunch",    "name": "점심시간",   "ap": 1 },
+      { "id": "pm_class", "name": "오후 수업", "ap": 0, "auto": true },
+      { "id": "after",    "name": "방과 후",   "ap": 2 },
+      { "id": "evening",  "name": "저녁",      "ap": 0, "dayEnd": true }
+    ],
+    "weekend": [
+      { "id": "weekend",         "name": "주말 낮",   "ap": 3 },
+      { "id": "weekend_evening", "name": "주말 저녁", "ap": 0, "dayEnd": true }
+    ]
+  },
+  "timeTags": { "commute": "day", "am_class": "day", "lunch": "day", "pm_class": "day", "weekend": "day",
+                "after": "sunset", "evening": "night", "weekend_evening": "night" },
+  "apCarryOver": false,
+  "affection": { "min": 0, "max": 100, "start": 0 },
+  "trust":     { "min": 0, "max": 100, "start": 0 },
+  "stages": [
+    { "id": "first",   "name": "첫 만남",     "affection": 0 },
+    { "id": "known",   "name": "지인",        "affection": 10 },
+    { "id": "friend",  "name": "친구",        "affection": 25 },
+    { "id": "crush",   "name": "썸",          "affection": 45 },
+    { "id": "special", "name": "특별한 관계", "affection": 65 },
+    { "id": "confess", "name": "고백 가능",   "affection": 80 }
+  ],
+  "showNumbers": false,
+  "repeat": { "window": "week", "multipliers": [1, 1, 0.5, 0] },
+  "minigameBonusMax": 2,
+  "brokenPromise": { "trust": -3 },
+  "weather": { "default": "sunny", "randomRain": 0 },
+  "friendshipEnding": { "minFriends": 2, "stage": "friend" }
+}

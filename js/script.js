@@ -217,7 +217,7 @@ function parseQuiz(src, file) {
       const group = { 기전: out.mechanisms, 문제: out.questions, 타이핑: out.typing }[m[1]];
       if (group[id]) throw new ScriptError(file, no, `"${id}"가 두 번 나와요`);
       if (m[1] === '기전') cur = out.mechanisms[id] = { kind: 'mech', id, name: '', source: '', required: true, line: no };
-      if (m[1] === '문제') cur = out.questions[id] = { kind: 'q', id, mechanism: '', options: [], answer: 0, retry: false, reward: 0, explain: '', source: '', line: no };
+      if (m[1] === '문제') cur = out.questions[id] = { kind: 'q', id, mechanism: '', ask: '', asker: '', options: [], answer: 0, retry: false, reward: 0, explain: '', source: '', line: no };
       if (m[1] === '타이핑') cur = out.typing[id] = { kind: 'typing', id, items: [], line: no };
       return;
     }
@@ -234,7 +234,7 @@ function parseQuiz(src, file) {
     const [k, v] = [m[1].trim(), m[2]];
     const map = cur.kind === 'mech'
       ? { 이름: 'name', 근거: 'source', 필수: 'required' }
-      : { 기전: 'mechanism', 정답: 'answer', 재도전: 'retry', 보상: 'reward', 해설: 'explain', 근거: 'source' };
+      : { 기전: 'mechanism', 정답: 'answer', 재도전: 'retry', 보상: 'reward', 해설: 'explain', 근거: 'source', 질문: 'ask', 말한이: 'asker' };
     const key = map[k];
     if (!key) throw new ScriptError(file, no, `모르는 항목 "${k}"`);
     if (key === 'required' || key === 'retry') cur[key] = yes(v);
@@ -257,7 +257,34 @@ function walk(nodes, fn) {
   }
 }
 
-const api = { ScriptError, imgPath, parseScene, parseEndings, parseQuiz, walk };
+// ------------------------------------------------------------------ 정의 파일 (2.0)
+// == 종류 id
+// 항목: 값          (들여 쓴 줄은 바로 위 값에 이어짐, // 메모)
+// → [{ kind, id, file, line, entries: [{ key, value, line }] }]   항목 순서를 그대로 둔다(일정은 순서가 중요)
+function parseDefs(src, file) {
+  const out = [];
+  let cur = null;
+  src.replace(/\r/g, '').split('\n').forEach((raw, i) => {
+    const no = i + 1;
+    const line = raw.replace(/\t/g, '  ').replace(/\s+$/, '');
+    const t = line.trim();
+    if (!t || t.startsWith('//')) return;
+    const m = t.match(/^==\s*(\S+)\s+(\S+)\s*$/);
+    if (m) { cur = { kind: m[1], id: m[2], file, line: no, entries: [] }; out.push(cur); return; }
+    if (!cur) throw new ScriptError(file, no, '맨 앞에 "== 종류 이름표" 줄이 먼저 나와야 해요');
+    const indented = line.length - line.trimStart().length > 0;
+    if (indented && cur.entries.length) { cur.entries[cur.entries.length - 1].value += '\n' + t; return; }
+    const k = t.indexOf(':');
+    if (k < 0) throw new ScriptError(file, no, `"항목: 값" 모양이 아니에요: "${t}"`);
+    cur.entries.push({ key: t.slice(0, k).trim(), value: t.slice(k + 1).replace(/\s+\/\/.*$/, '').trim(), line: no });   // 줄 끝 // 메모는 뺌
+  });
+  return out;
+}
+// 정의 하나의 항목을 {항목: 값}으로 (같은 항목이 여러 번이면 마지막 값)
+const defFields = d => { const o = {}; d.entries.forEach(e => { o[e.key] = e.value; }); return o; };
+const splitList = v => (v || '').split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+
+const api = { ScriptError, imgPath, parseScene, parseEndings, parseQuiz, walk, parseDefs, defFields, splitList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.AOLScript = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,76 @@
+// 학교 장소 — 초기값 (docs/EVENT_SCHEMA.md 3-5). 이름표·열리는 시간대만 정함.
+// 설명 문구는 정식 콘텐츠(ChatGPT)에서 채움. 옛그림 = 새 16:9 배경이 나오기 전 대신 보일 v1 그림.
+
+== 장소 school_gate
+이름: 학교 정문
+구역: 학교
+열림: commute, after
+배경: school_gate
+옛그림: common/school_gate
+
+== 장소 classroom
+이름: 2학년 교실
+구역: 학교
+열림: commute, lunch, after
+배경: classroom
+옛그림: common/classroom
+
+== 장소 hallway
+이름: 복도
+구역: 학교
+열림: commute, lunch, after
+배경: hallway
+옛그림: common/hallway
+
+== 장소 rooftop
+이름: 옥상
+구역: 학교
+열림: lunch, after
+배경: rooftop
+옛그림: lung/rooftop_normal
+
+== 장소 science_room
+이름: 과학실
+구역: 학교
+열림: lunch, after
+배경: science_room
+옛그림: heart/science_room
+
+== 장소 sports_field
+이름: 운동장
+구역: 학교
+열림: commute, lunch, after
+배경: sports_field
+옛그림: lung/sports_field
+
+== 장소 council_room
+이름: 학생회실
+구역: 학교
+열림: lunch, after
+배경: council_room
+옛그림: kidney/council_room
+
+== 장소 library
+이름: 도서관
+구역: 학교
+열림: lunch, after
+배경: library
+
+== 장소 store
+이름: 매점
+구역: 학교
+열림: commute, lunch
+배경: store
+
+== 장소 infirmary
+이름: 보건실
+구역: 학교
+열림:
+배경: infirmary
+
+== 장소 entrance
+이름: 학교 현관
+구역: 학교
+열림: after
+배경: entrance
+옛그림: kidney/rain_waiting
