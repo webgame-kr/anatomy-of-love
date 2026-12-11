@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>장기연애(臟器戀愛) : Anatomy of Love</title>
+<meta name="description" content="장기를 의인화한 캐릭터와 연애하며 생리학 기전을 배우는 학습용 비주얼 노벨">
+<meta name="theme-color" content="#1D1916">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♥</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bgBlur"></div>
+  <div id="bg"><img id="bgA" alt=""><img id="bgB" alt=""></div>
+  <div id="vignette"></div>
+  <div id="particles"></div>
+
+  <!-- 위쪽 정보: 캐릭터·호감도·관계·DAY -->
+  <div id="hud" hidden>
+    <div class="hud-who"><span id="hudChar"></span><span id="hudDay"></span></div>
+    <div class="hud-love"><span id="hudHearts"></span><b id="hudLove"></b><span id="hudStage"></span></div>
+  </div>
+  <div id="toolbar" hidden>
+    <button data-act="log" title="지난 대사">LOG</button>
+    <button data-act="auto" title="자동 진행">AUTO</button>
+    <button data-act="skip" title="빨리 넘기기">SKIP</button>
+    <button data-act="save" title="저장">SAVE</button>
+    <button data-act="load" title="불러오기">LOAD</button>
+    <button data-act="menu" title="메뉴">☰</button>
+  </div>
+
+  <!-- 대화창 -->
+  <div id="dialog" hidden>
+    <div id="nameplate"></div>
+    <div id="text"></div>
+    <div id="nextMark">▼</div>
+  </div>
+
+  <div id="fx"></div>
+  <div id="layer"></div>
+  <div id="modal"></div>
+  <div id="toast"></div>
+</div>
+<script src="data/story.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
