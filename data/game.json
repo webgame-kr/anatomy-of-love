@@ -1,0 +1,187 @@
+{
+  "version": "female",
+  "note": "캐릭터 목록과 규칙. 대본은 data/script/female/<캐릭터>/, 문제는 data/quiz/<캐릭터>.txt",
+  "titleImage": "common/title",
+  "albumImage": "common/album",
+  "contentStatus": "DRAFT",
+  "rules": {
+    "startLove": 20,
+    "maxLove": 100,
+    "score": {
+      "question_right": 5,
+      "typing_perfect": 10,
+      "typing_normal": 5,
+      "typing_incomplete": 0
+    },
+    "stages": [
+      [
+        80,
+        "연인"
+      ],
+      [
+        60,
+        "썸"
+      ],
+      [
+        40,
+        "친구"
+      ],
+      [
+        30,
+        "지인"
+      ],
+      [
+        0,
+        "첫 만남"
+      ]
+    ],
+    "trueEnd": 45,
+    "normalEnd": 30
+  },
+  "characters": [
+    {
+      "id": "heart",
+      "name": "심장군",
+      "eng": "HEART",
+      "organ": "심장",
+      "intro": "누구에게도 의존하지 않는다고 말하지만, 네 앞에서만큼은 자신의 박동조차 마음대로 조절하지 못하는 남자.",
+      "image": "heart/portrait",
+      "playable": true,
+      "episodes": [
+        "ep1",
+        "ep2",
+        "ep3",
+        "ep4",
+        "ep5",
+        "ep6",
+        "final"
+      ]
+    },
+    {
+      "id": "lung",
+      "name": "폐군",
+      "eng": "LUNG",
+      "organ": "폐",
+      "intro": "누구에게나 웃으며 다가가지만, 너에게만큼은 웃지 않는 모습도 보여주고 싶은 남자.",
+      "image": "lung/portrait",
+      "playable": true,
+      "episodes": [
+        "ep1",
+        "ep2",
+        "ep3",
+        "ep4",
+        "ep5",
+        "ep6",
+        "final"
+      ]
+    },
+    {
+      "id": "kidney",
+      "name": "신장군",
+      "eng": "KIDNEY",
+      "organ": "신장",
+      "intro": "모든 일에 명확한 기준이 필요한 남자. 그런데 이상하게도 너에게만큼은 그 기준이 적용되지 않는다.",
+      "image": "kidney/portrait",
+      "playable": true,
+      "episodes": [
+        "ep1",
+        "ep2",
+        "ep3",
+        "ep4",
+        "ep5",
+        "ep6",
+        "final"
+      ]
+    },
+    {
+      "id": "stomach",
+      "name": "위군",
+      "eng": "STOMACH",
+      "organ": "위",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "intestine",
+      "name": "소장군",
+      "eng": "SMALL INTESTINE",
+      "organ": "소장",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "ear",
+      "name": "귀군",
+      "eng": "EAR",
+      "organ": "귀",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "eye",
+      "name": "눈군",
+      "eng": "EYE",
+      "organ": "눈",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "skin",
+      "name": "피부군",
+      "eng": "SKIN",
+      "organ": "피부",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "nerve",
+      "name": "신경군",
+      "eng": "NERVE",
+      "organ": "신경",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "pancreas",
+      "name": "췌장군",
+      "eng": "PANCREAS",
+      "organ": "췌장",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "bladder",
+      "name": "방광군",
+      "eng": "BLADDER",
+      "organ": "방광",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    },
+    {
+      "id": "vessel",
+      "name": "혈관군",
+      "eng": "VESSEL",
+      "organ": "혈관",
+      "intro": "(준비 중)",
+      "image": "common/classroom",
+      "playable": false,
+      "episodes": []
+    }
+  ]
+}

@@ -1,11 +1,53 @@
 /* 장기연애(臟器戀愛) : Anatomy of Love — 웹 미연시 엔진
- * 대본은 data/story.js(원래 파이썬 게임에서 자동으로 꺼낸 데이터)에 있고,
- * 이 파일은 그 데이터를 읽어 화면에 보여 주기만 한다. 규칙은 파이썬 원본과 같다. */
-(() => {
+ * 대본은 글 파일(data/script/…, data/quiz/…)에 있고 js/script.js 가 읽어 준다.
+ * 이 파일은 읽은 대본을 화면에 보여 주기만 한다. 규칙은 파이썬 원본과 같다. */
+(async () => {
 'use strict';
-const S = window.STORY;
-const R = S.rules;
 const $ = (q, el = document) => el.querySelector(q);
+const P = window.AOLScript;
+
+// ------------------------------------------------------------------ 대본 불러오기
+async function loadStory() {
+  const get = async f => {
+    const r = await fetch(f, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${f} 파일을 읽지 못했어요 (${r.status})`);
+    return r.text();
+  };
+  const game = JSON.parse(await get('data/game.json'));
+  const base = `data/script/${game.version}/`;
+  const S = { version: game.version, rules: game.rules, contentStatus: game.contentStatus,
+    titleImage: P.imgPath(game.titleImage), albumImage: P.imgPath(game.albumImage),
+    characters: [], episodes: {}, endings: {}, mechanisms: {}, typingSets: {}, quiz: {} };
+  const jobs = [get(base + 'prologue.txt').then(t => { S.prologue = P.parseScene(t, base + 'prologue.txt'); })];
+  for (const c of game.characters) {
+    S.characters.push(Object.assign({}, c, { image: P.imgPath(c.image), episodes: c.episodes.map(f => c.id + f) }));
+    if (!c.playable) continue;
+    const qf = `data/quiz/${c.id}.txt`;
+    jobs.push(get(qf).then(t => {
+      const q = P.parseQuiz(t, qf);
+      Object.assign(S.mechanisms, q.mechanisms); Object.assign(S.quiz, q.questions);
+      for (const [k, v] of Object.entries(q.typing)) S.typingSets[k] = v.items;
+    }));
+    for (const f of c.episodes) {
+      const file = `${base}${c.id}/${f}.txt`;
+      jobs.push(get(file).then(t => { S.episodes[c.id + f] = P.parseScene(t, file); }));
+    }
+    const ef = `${base}${c.id}/endings.txt`;
+    jobs.push(get(ef).then(t => { S.endings[c.id] = P.parseEndings(t, ef); }));
+  }
+  await Promise.all(jobs);
+  return S;
+}
+let S;
+try { S = await loadStory(); }
+catch (e) {
+  console.error(e);
+  $('#layer').innerHTML = `<div class="center"><div class="card"><div class="kicker">대본 오류</div><h2>대본을 읽다가 멈췄어요</h2>
+    <p></p><p class="src">파일 이름 뒤 숫자가 줄 번호예요. 고친 뒤 새로고침하세요.</p></div></div>`;
+  $('#layer p').textContent = e.message;
+  return;
+}
+const R = S.rules;
 const stage = $('#stage'), layer = $('#layer'), modal = $('#modal');
 const dialog = $('#dialog'), nameplate = $('#nameplate'), textEl = $('#text');
 
@@ -41,7 +83,7 @@ function abortAll() {
 const sleep = ms => wait(done => setTimeout(done, ms));
 
 // ------------------------------------------------------------------ 그림
-let bgFront = $('#bgA'), bgBack = $('#bgB'), shown = '';
+let bgFront = $('#bgA'), bgBack = $('#bgB'), shown = '', baseImage = '';
 function showImage(path) {
   if (!path || path === shown) return;
   shown = path;
@@ -54,8 +96,8 @@ function showImage(path) {
 }
 // 장면 그림은 앞 그림을 이어 쓰므로, 중간부터 시작할 때는 그 전까지 마지막 그림을 찾는다
 function imageBefore(ep, index) {
-  const scenes = S.episodes[ep].scenes;
-  for (let i = index; i >= 0; i--) if (scenes[i].image) return scenes[i].image;
+  const nodes = S.episodes[ep].nodes;
+  for (let i = index - 1; i >= 0; i--) if ((nodes[i].t === 'img' || nodes[i].t === 'bg') && nodes[i].path) return nodes[i].path;
   return S.episodes[ep].image || '';
 }
 // 그림 미리 불러오기
@@ -216,7 +258,7 @@ function setMode(m) {
 // ------------------------------------------------------------------ 진행 상태 (파이썬 new_progress와 같음)
 function newProgress(id, replay = false) {
   return { character: id, replay, love: R.startLove, episode: 0, scene: 0, rewarded: [], first_result: {},
-    wrong: [], retry_right: [], reviewed: [], solved: [], typing_unlocked: [], typing_done: [], episodes_done: [], ending: '' };
+    wrong: [], retry_right: [], reviewed: [], solved: [], typing_unlocked: [], typing_done: [], episodes_done: [], flags: [], ending: '' };
 }
 function giveLove(p, key, amount) {
   if (!amount) return;
@@ -228,13 +270,10 @@ function giveLove(p, key, amount) {
   if (gained > 0) lovePop(gained);
   hud(true);
 }
-const sceneKey = (ep, i, s) => s.id || ep + '-' + i;
+// 문제 목록: [문제 id, 학습 데이터(보기·정답·해설), 대본 장면]
 function questions(id) {
   const out = [];
-  for (const ep of byId[id].episodes) {
-    const sc = (S.episodes[ep] || { scenes: [] }).scenes;
-    sc.forEach((s, i) => { if (s.type === 'question') out.push([sceneKey(ep, i, s), s]); });
-  }
+  for (const ep of byId[id].episodes) P.walk((S.episodes[ep] || {}).nodes, n => { if (n.t === 'question' && S.quiz[n.id]) out.push([n.id, S.quiz[n.id], n]); });
   return out;
 }
 const mechIds = id => Object.keys(S.mechanisms).filter(k => k.startsWith(id + '.'));
@@ -258,47 +297,61 @@ function decideEnding(p) {
 }
 
 // ------------------------------------------------------------------ 장면 처리
-const speakerOf = (p, s) => ('speaker' in s ? fill(s.speaker) : byId[p.character].name);
 const charName = p => byId[p.character].name;
-const pick = (s, key, n, d) => (s[key] && n <= s[key].length ? s[key][n - 1] : d);
+const hasFlag = (p, f) => (p.flags || []).includes(f);
+function setFlag(p, f) { p.flags = p.flags || []; if (f && !p.flags.includes(f)) p.flags.push(f); }
 
-async function runScene(p, ep, i, s) {
-  showImage(s.image);
-  switch (s.type) {
-    case 'narration': await say('', s.text); break;
-    case 'dialogue': await say(speakerOf(p, s), s.text); break;
-    case 'choice': {
-      await say(speakerOf(p, s), s.text, { whole: true });
-      const n = await choose(s.options, { ask: speakerOf(p, s) ? '어떻게 대답할까?' : '어떻게 할까?' });
-      showImage(pick(s, 'images', n, ''));
-      giveLove(p, 'choice:' + sceneKey(ep, i, s), pick(s, 'love', n, 0));
-      await say(charName(p), pick(s, 'reactions', n, '...'));
-      break;
-    }
-    case 'question': await runQuestion(p, ep, i, s); break;
-    case 'typing': await runTyping(p, ep, i, s); break;
+// 장면 목록을 차례로 실행. "-> 장면이름"을 만나면 {goto} 를 돌려준다
+async function runNodes(p, ep, nodes) {
+  for (const n of nodes || []) { const r = await runNode(p, ep, n); if (r) return r; }
+}
+async function runNode(p, ep, n) {
+  switch (n.t) {
+    case 'img': case 'bg': baseImage = n.path; showImage(n.path); break;
+    case 'cg': showImage(n.path || baseImage); break;
+    case 'char': break;                       // 스탠딩 그림 층은 다음 단계에서
+    case 'flag': setFlag(p, n.name); break;
+    case 'if': if (hasFlag(p, n.flag) !== n.not) return runNode(p, ep, n.node); break;
+    case 'say': await say(fill(n.who), n.text); break;
+    case 'choice': return runChoice(p, ep, n);
+    case 'question': return runQuestion(p, ep, n);
+    case 'typing': return runTyping(p, ep, n);
     case 'ending': await runEnding(p); break;
+    case 'goto': return { goto: n.label };
   }
 }
 
-async function runQuestion(p, ep, i, s) {
-  const qid = sceneKey(ep, i, s);
-  await say(speakerOf(p, s), s.text, { whole: true });
-  let n = await choose(s.options, { quiz: true, badge: '기전 문제', ask: '정답을 골라 보자' });
-  let right = n === s.answer;
+async function runChoice(p, ep, n) {
+  await say(fill(n.who), n.text, { whole: true });
+  const k = await choose(n.options.map(o => o.text), { ask: n.who ? '어떻게 대답할까?' : '어떻게 할까?' });
+  const o = n.options[k - 1];
+  giveLove(p, 'choice:' + ep + '#' + n.key, o.love);
+  setFlag(p, o.flag);
+  const r = await runNodes(p, ep, o.body);
+  if (r) return r;
+  if (o.goto) return { goto: o.goto };
+}
+
+async function runQuestion(p, ep, n) {
+  const qid = n.id, s = S.quiz[qid];
+  if (!s) { toast(`문제 ${qid}를 찾지 못했어요`); return; }
+  await say(fill(n.who), n.text, { whole: true });
+  let k = await choose(s.options, { quiz: true, badge: '기전 문제', ask: '정답을 골라 보자' });
+  let right = k === s.answer;
   const firstTry = right;
   if (!(qid in p.first_result)) { p.first_result[qid] = right; if (!right) p.wrong.push(qid); }
   if (!right && s.retry) {
     toast('틀렸어요. 한 번 더 생각해 보자');
-    n = await choose(s.options, { quiz: true, badge: '다시 한 번', disabled: [n] });
-    right = n === s.answer;
+    k = await choose(s.options, { quiz: true, badge: '다시 한 번', disabled: [k] });
+    right = k === s.answer;
     if (right && !p.retry_right.includes(qid)) p.retry_right.push(qid);
   }
   if (right && !p.solved.includes(qid)) p.solved.push(qid);
   if (firstTry) giveLove(p, 'question:' + qid, s.reward || R.score.question_right);
-  if (right) { showImage(s.correct_image); await say(s.correct_speaker || charName(p), s.correct_text || '...'); }
-  else { showImage(s.wrong_image); await say(s.wrong_speaker || charName(p), s.wrong_text || '...'); }
+  const react = right ? n.ok : n.ng;
+  const r = react.length ? await runNodes(p, ep, react) : await say(charName(p), '...');
   await explain(s, right);
+  return r;
 }
 function explain(s, right) {
   const ans = right ? '' : `<p class="answer-line">정답: ${s.answer}. ${esc(fill(s.options[s.answer - 1]))}</p>`;
@@ -307,20 +360,18 @@ function explain(s, right) {
     ${s.source ? `<p class="src">[근거] ${esc(s.source)}</p>` : ''}`, ['계속'], 'explain');
 }
 
-async function runTyping(p, ep, i, s) {
-  const m = s.mechanism, c = byId[p.character];
+async function runTyping(p, ep, n) {
+  const m = n.mech, c = byId[p.character];
   if (!p.typing_unlocked.includes(m)) p.typing_unlocked.push(m);
   hideDialog();
-  const join = await card(`<div class="sd">♥ SPECIAL DATE ♥</div><h2>${esc(fill(s.event_title || ''))}</h2>
-    <p>${esc(fill(s.intro || c.name + '과의 특별 이벤트가 시작됩니다.'))}</p>
+  const join = await card(`<div class="sd">♥ SPECIAL DATE ♥</div><h2>${esc(fill(n.title || ''))}</h2>
+    <p>${esc(fill(n.intro || c.name + '과의 특별 이벤트가 시작됩니다.'))}</p>
     <p class="src">기전 용어 타이핑 · 성공하면 추가 호감도</p>`, ['참여하기', '다음에 함께하기'], 'date-card');
-  if (join === 1) { await say(c.name, s.skip_text || '...'); return; }
+  if (join === 1) return n.skip.length ? runNodes(p, ep, n.skip) : say(c.name, '...');
   const grade = await playTyping(m);
-  const bonus = R.score['typing_' + grade];
   if (grade !== 'incomplete' && !p.typing_done.includes(m)) p.typing_done.push(m);
-  if (grade === 'incomplete') showImage(s.fail_image); else showImage(s.success_image);
-  giveLove(p, 'typing:' + sceneKey(ep, i, s), bonus);
-  await say(c.name, grade === 'perfect' ? s.perfect_text : grade === 'normal' ? s.normal_text : s.fail_text);
+  giveLove(p, 'typing:' + ep + ':' + m, R.score['typing_' + grade]);
+  return runNodes(p, ep, n[grade === 'incomplete' ? 'fail' : grade]);
 }
 
 // 타이핑 미니게임 (파이썬 typing_game.play와 같은 채점)
@@ -380,15 +431,14 @@ async function runEnding(p) {
   const ending = decideEnding(p);
   p.ending = ending;
   const d = S.endings[id][ending];
-  showImage(d.image);
+  const first = d.nodes.find(x => x.t === 'img' || x.t === 'bg');
+  if (first) showImage(first.path);
   hideDialog(); hud(false); particles(ending === 'TRUE');
   const t = el(`<div class="center veil"><div class="ep-card ending-card ${ending}">
     <div class="route">${esc(c.eng)} ROUTE</div><h2>${ending} END</h2><div class="label">${esc(fill(d.title || ''))}</div></div></div>`);
   layer.appendChild(t);
   await sleep(2600); t.remove();
-  if (d.narration) await say('', d.narration);
-  if (d.text) await say(c.name, d.text);
-  if (d.closing) await say('', d.closing);
+  await runNodes(p, 'ending', d.nodes);
   saveRecord(p);
   await card(`<div class="kicker">♥ ${esc(c.name)} · ${ending} END</div><h2>학습 결과</h2>
     <div class="stat"><div><b>${p.love}</b>호감도</div><div><b>${relation(p.love)}</b>관계</div>
@@ -408,13 +458,20 @@ async function episodeTitle(p, number, ep) {
   await wait(done => { const go = () => { t.remove(); done(); }; t.onclick = go; setTimeout(go, mode === 'skip' ? 300 : 2400); });
 }
 async function playEpisode(p, ep, start) {
-  const scenes = S.episodes[ep].scenes;
-  preload(scenes.map(s => s.image).concat(scenes.flatMap(s => s.images || [])));
-  if (start > 0) showImage(imageBefore(ep, start - 1));
-  for (let i = start; i < scenes.length; i++) {
+  const nodes = S.episodes[ep].nodes;
+  const labels = {};
+  nodes.forEach((n, i) => { if (n.t === 'label') labels[n.name] = i; });
+  const imgs = []; P.walk(nodes, n => { if (n.path) imgs.push(n.path); }); preload(imgs);
+  baseImage = S.episodes[ep].image || '';
+  if (start > 0) { baseImage = imageBefore(ep, start); showImage(baseImage); }
+  for (let i = start; i < nodes.length; i++) {
     if (!p.replay) { p.scene = i; place = { ep, scene: i }; }
-    await runScene(p, ep, i, scenes[i]);
-    if (scenes[i].type === 'typing' && !p.replay) { p.scene = i + 1; autoSave(); }
+    const r = await runNode(p, ep, nodes[i]);
+    if (r && r.goto) {
+      if (r.goto in labels) i = labels[r.goto];
+      else console.warn(`${ep}: 없는 장면 이름 "${r.goto}"`);
+    }
+    if (nodes[i].t === 'typing' && !p.replay) { p.scene = i + 1; autoSave(); }
   }
   hideDialog();
 }
@@ -463,10 +520,7 @@ async function playPrologue() {
     <h2>${esc(fill(pr.title))}</h2><div class="label">${esc(fill(pr.subtitle || ''))}</div></div></div>`);
   layer.appendChild(t);
   await wait(done => { const go = () => { t.remove(); done(); }; t.onclick = go; setTimeout(go, 2400); });
-  for (const s of pr.scenes) {
-    showImage(s.image);
-    await say(s.type === 'narration' ? '' : fill(s.speaker || ''), s.text);
-  }
+  await runNodes({ flags: [], replay: true }, 'prologue', pr.nodes);
   hideDialog();
 }
 function chooseCharacter(start = 0) {
@@ -505,7 +559,7 @@ function chooseCharacter(start = 0) {
 const KEY = 'aol.save.';
 function snapshot(label) {
   const p = G.prog[G.cur];
-  return { time: Date.now(), name: G.name, cur: G.cur, prog: JSON.parse(JSON.stringify(G.prog)),
+  return { v: 2, time: Date.now(), name: G.name, cur: G.cur, prog: JSON.parse(JSON.stringify(G.prog)),
     place: place ? { ...place } : null, label: label || '', image: shown,
     info: p ? `${byId[G.cur].name} · EP ${String(Math.min(p.episode + 1, byId[G.cur].episodes.length)).padStart(2, '0')} · 호감도 ${p.love}` : '' };
 }
@@ -613,6 +667,11 @@ async function newStory() {
 async function continueFrom(save) {
   G = { name: save.name, cur: save.cur, prog: save.prog };
   backlog = [];
+  // v1 저장(글 대본 이전)은 장면 번호가 달라서, 이번 편 처음부터 이어 간다
+  for (const p of Object.values(G.prog)) {
+    p.flags = p.flags || [];
+    if (!save.v && p.scene) { p.scene = 0; toast('예전 저장이라 이번 편 처음부터 이어 가요'); }
+  }
   let id = G.cur;
   if (!id || !G.prog[id]) return;
   if (G.prog[id].ending) {
@@ -720,8 +779,8 @@ async function reviewWrong(prog, save) {
     for (const qid of p.wrong.slice()) {
       if (p.reviewed.includes(qid)) continue;
       const pair = questions(id).find(([q]) => q === qid); if (!pair) continue;
-      const s = pair[1];
-      await say('복습', s.text, { whole: true });
+      const [, s, node] = pair;
+      await say('복습', node.text, { whole: true });
       const n = await choose(s.options, { quiz: true, badge: '오답 복습' });
       const right = n === s.answer;
       await explain(s, right);

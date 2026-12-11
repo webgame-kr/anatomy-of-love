@@ -21,10 +21,15 @@
 | `index.html` | 화면 틀 |
 | `css/style.css` | 디자인 |
 | `js/game.js` | 엔진 (대본을 읽어 진행) |
-| `data/story.js` | 대본 데이터 (자동 생성) |
+| `js/script.js` | 글 대본 읽기 도구 |
+| `data/game.json` | 캐릭터 목록·규칙 |
+| `data/script/female/` | 대본 (프롤로그, 캐릭터별 에피소드·엔딩 글 파일) |
+| `data/quiz/` | 캐릭터별 기전·문제·해설·근거·타이핑 |
 | `img/` | 그림 57장 (WebP 1280×960) |
-| `tools/export_story.py` | 원작 `anatomy_of_love.py`에서 대본을 꺼내 `data/story.js`로 저장 |
+| `tools/check_script.js` | 대본 점검 도구 |
+| `docs/기획서.md` | 개편 기획·세계관·캐릭터 설정 |
+| `docs/대본_쓰는_법.md` | 대본 문법 |
 
-대본을 고친 뒤: `python tools/export_story.py <원작 anatomy_of_love.py> data/story.js`
+대본을 고친 뒤: `node tools/check_script.js` → `오류 없음 ✓` 확인
 
-로컬 실행: `python -m http.server 3800` 후 http://localhost:3800
+로컬 실행: `python -m http.server 3800` 후 http://localhost:3800 (파일을 불러오므로 더블클릭으로는 안 열림)
