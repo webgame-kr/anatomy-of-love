@@ -213,6 +213,7 @@ function parseChoice(L, i, indent, ctx, nodes) {
         if (/^[+-]\d+$/.test(tag)) opt.love += Number(tag);
         else if ((x = tag.match(/^기록\s+(.+)$/))) opt.flags.push(x[1].trim());
         else if ((x = tag.match(/^만약\s+(.+)$/))) opt.cond = condOf(x[1], ctx.file, no);
+        else if (!t.slice(0, m.index).trim()) break;   // 보기 글 전체가 [ ] 하나 (예: "- [PLACEHOLDER 좋아]") → 그대로 보기 글
         else throw new EventError(ctx.file, no, `[${ctx.id}] 보기 꼬리표 [${tag}] — [+3] [기록 x] [만약 조건] 만 쓸 수 있어요`);
         t = t.slice(0, m.index); continue;
       }

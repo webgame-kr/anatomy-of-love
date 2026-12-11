@@ -63,6 +63,14 @@ function goTo(world, S, day, slot) {
     ok(!w3.eventList.length, 'TEST 이벤트는 test 옵션 없이는 안 읽힘');
   }
 
+  section('보기 글이 [ ] 하나뿐');
+  {
+    const [ev] = E.parseEvents('@이벤트 zz\n@종류 일상\n@제목 t\n@발생 메뉴\n? : 질문\n- [PLACEHOLDER 좋아] [+2]\n- [PLACEHOLDER]\n', 'x.txt');
+    const ch = ev.nodes.find(n => n.t === 'choice');
+    ok(ch.options[0].text === '[PLACEHOLDER 좋아]' && ch.options[0].love === 2 && ch.options[1].text === '[PLACEHOLDER]', '[ ]만 있는 보기 글은 글로, 뒤 꼬리표는 꼬리표로');
+    ok(throws(() => E.parseEvents('@이벤트 zy\n@종류 일상\n@제목 t\n@발생 메뉴\n? : 질문\n- 좋아 [+ 3]\n', 'x.txt'), /보기 꼬리표/), '글 뒤의 잘못된 꼬리표는 여전히 오류');
+  }
+
   section('자동 이벤트 · 필수 · 예약(@다음이벤트)');
   {
     const S = fresh();
