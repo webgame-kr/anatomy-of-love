@@ -9,7 +9,7 @@ const $ = (q, el = document) => el.querySelector(q);
 const stage = $('#stage'), layer = $('#layer'), modal = $('#modal');
 const dialog = $('#dialog'), nameplate = $('#nameplate'), textEl = $('#text');
 
-const CHAR_COLOR = { heart: '#BF113C', lung: '#0E766F', kidney: '#1E293B' };
+const CHAR_COLOR = { heart: '#BF113C', lung: '#3A78B8', kidney: '#5B2A4E' };   // 그림 색 기준 (폐 하늘파랑, 신장 자두보라)
 const PLAYER_COLOR = '#E0607E', OTHER_COLOR = '#64748B';
 
 // ------------------------------------------------------------------ 상태
