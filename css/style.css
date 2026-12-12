@@ -41,7 +41,10 @@ button { font-family: var(--head); cursor: pointer; border: 0; }
 #stage.dim #bg img.on { filter: brightness(.55); transition: filter .4s, opacity .7s; }
 
 /* 스탠딩 3자리 */
-#chars { position: absolute; inset: 0; pointer-events: none; }
+#chars { position: absolute; inset: 0; pointer-events: none; transition: right .35s ease; }
+/* 장소 메뉴(오른쪽 상자)가 열려 있으면 스탠딩을 상자 왼쪽 빈 곳에 모음 — 세 번째 사람이 상자에 가리지 않게 */
+#stage.side-menu #chars { right: calc(min(360px, 46%) + 28px); }
+#stage.side-menu .stand { width: 38%; }
 .stand { position: absolute; bottom: 0; height: 92%; width: 34%; display: flex; align-items: flex-end; justify-content: center;
   transform: translateX(-50%); transition: left .35s ease, filter .3s; animation: fadein .4s ease; }
 .stand[data-pos=left] { left: 22%; } .stand[data-pos=center] { left: 50%; } .stand[data-pos=right] { left: 78%; }
@@ -351,6 +354,8 @@ body.test #testRibbon { display: block; }
   #stage { width: 100vw; height: 100vh; }
   .free-card.place { width: 100%; }
   .free.right { align-items: flex-end; }
+  #stage.side-menu #chars { right: 0; }   /* 세로 화면은 메뉴가 아래쪽 → 스탠딩은 그대로 */
+  #stage.side-menu .stand { width: 34%; }
   #hud { max-width: 100%; top: 52px; }
 }
 .card .ending-card h2 { color: var(--crimson); text-shadow: none; }

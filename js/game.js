@@ -73,7 +73,7 @@ function wait(setup) {
 }
 function abortAll() {
   pending.forEach(p => p.rej(ABORT)); pending.clear();
-  layer.innerHTML = ''; modal.innerHTML = ''; stage.classList.remove('dim'); dialog.hidden = true; stopTyping();
+  layer.innerHTML = ''; modal.innerHTML = ''; stage.classList.remove('dim', 'side-menu'); dialog.hidden = true; stopTyping();
 }
 const sleep = ms => wait(done => setTimeout(done, ms));
 async function run(flow) {
@@ -361,10 +361,12 @@ function placeScreen(locId) {
     <div class="free-foot"><button class="btn ghost go" data-map>↩ 다른 장소</button><button class="btn ghost go" data-next>다음 시간 ⏭</button></div>
   </div></div>`);
   layer.appendChild(box);
+  stage.classList.add('side-menu');   // 스탠딩을 메뉴 상자 왼쪽에 모음 (css)
+  const close = () => { box.remove(); stage.classList.remove('side-menu'); };
   return wait(done => {
-    box.querySelectorAll('.item').forEach(b => b.onclick = () => { box.remove(); done({ type: 'item', item: items[Number(b.dataset.i)] }); });
-    box.querySelector('[data-map]').onclick = () => { box.remove(); done({ type: 'map' }); };
-    box.querySelector('[data-next]').onclick = () => { box.remove(); done({ type: 'next' }); };
+    box.querySelectorAll('.item').forEach(b => b.onclick = () => { close(); done({ type: 'item', item: items[Number(b.dataset.i)] }); });
+    box.querySelector('[data-map]').onclick = () => { close(); done({ type: 'map' }); };
+    box.querySelector('[data-next]').onclick = () => { close(); done({ type: 'next' }); };
     keyHandler = null;
   });
 }
