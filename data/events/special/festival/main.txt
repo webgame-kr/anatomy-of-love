@@ -12,10 +12,12 @@
 @캐릭터 heart 기본 왼쪽
 @캐릭터 lung 장난 가운데
 @캐릭터 kidney 안경 오른쪽
+@CG cg/common/festival_start
 : 복도는 종이 장식으로 가득하고 교실마다 부스를 열 준비가 한창이다.
 심장군: 안내판은 다 붙였어?
 폐군: 축제인데 좀 웃자, 반장님!
 신장군: 개장까지 십 분. 웃는 건 그다음에도 가능해.
+@CG 끄기
 ? : 오전에는 어느 부스를 도울까?
 - 심장군의 전시 부스 [기록 festival_prep_heart]
   @호감 heart +3
@@ -142,18 +144,21 @@
 ? : 누구와 오늘을 마무리할까?
 - 심장군 [만약 호감.heart >= 25]
   @그림 heart/night_walk
+  @CG cg/heart/festival_night
   @호감 heart +4
   @신뢰 heart +1
   @기록 festival_night_heart
   심장군: ...오늘 하루, 꽤 좋았어. 너도 그랬으면 좋겠다.
 - 폐군 [만약 호감.lung >= 25]
   @그림 lung/rooftop_sunset
+  @CG cg/lung/festival_night
   @호감 lung +4
   @신뢰 lung +1
   @기록 festival_night_lung
   폐군: 오늘 끝나는 거 아쉽다. 내일도 또 보자.
 - 신장군 [만약 호감.kidney >= 25]
   @캐릭터 kidney 웃음 가운데
+  @CG cg/kidney/festival_night
   @호감 kidney +4
   @신뢰 kidney +1
   @기록 festival_night_kidney

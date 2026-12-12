@@ -2,6 +2,7 @@
  * 그림이 있는지는 data/assets.json(node tools/build_assets.js)으로 확인하고, 없으면 다음 후보로 넘어간다.
  *   배경: (행사 날) img/bg/<이름>_<행사배경>_<시간> → <이름>_<행사배경> →
  *         img/bg/<이름>_<시간>_<날씨> → <이름>_<시간> → <이름>_day → <이름> → 장소의 옛그림(v1 4:3) → 어두운 화면
+ *   @그림 a/b: img/cg/a/b(새 16:9) → img/a/b(옛 4:3)
  *   스탠딩: img/char/<캐릭터>/<옷>_<표정> → <옷>_normal → uniform_normal → 안 보임 (TEST 모드면 이름 상자)
  */
 (function (root) {
@@ -23,6 +24,9 @@ function init(assets, world, opts = {}) {
 const find = base => have.get(base) || '';
 // "common/classroom" 같은 경로도 받음
 function pathOf(p) { if (!p) return ''; p = p.replace(/^img\//, '').replace(/\.[a-z0-9]+$/i, ''); return find('img/' + p); }
+
+// 실제로 보일 그림: 새 img/cg/<p> → 옛 img/<p>
+const shownOf = p => p ? (pathOf('cg/' + p.replace(/^(img\/)?(cg\/)?/, '')) || pathOf(p)) : '';
 
 function bgFor(name, tag, weather, variant) {
   if (!name) return { path: '', legacy: false };
@@ -85,15 +89,18 @@ function render(scene, ctx = {}) {
     }
   }
   // CG / 옛 그림
-  const top = scene.cg || scene.img;
+  // @그림 heart/x 는 새로 그린 img/cg/heart/x(16:9)가 있으면 그걸, 없으면 옛 4:3 그림을 쓴다
+  // @CG 그림이 아직 없으면 같은 자리의 @그림을 대신 보여 준다
+  const cgP = scene.cg ? pathOf(scene.cg) : '';
+  const imgP = !cgP && scene.img ? shownOf(scene.img) : '';
   const cg = $('#cg');
-  const p = top ? pathOf(top) : '';
+  const p = cgP || imgP;
   cg.hidden = !p;
-  cg.classList.toggle('legacy', !!scene.img && !scene.cg);
+  cg.classList.toggle('legacy', !cgP && !!imgP && !imgP.startsWith('img/cg/'));
   if (p && cg.dataset.src !== p) { cg.dataset.src = p; cg.innerHTML = `<div class="blur" style="background-image:url('${p}')"></div><img src="${p}" alt="">`; }
   if (!p) cg.dataset.src = '';
 }
 
-const api = { init, render, bgFor, standFor, pathOf, FACE };
+const api = { init, render, bgFor, standFor, pathOf, shownOf, FACE };
 root.AOLStage = api;
 })(window);

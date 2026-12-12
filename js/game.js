@@ -592,9 +592,10 @@ function albumPanel(tab) {
     }).join('') || '<p>아직 앨범에 남는 이벤트가 없어요.</p>';
     if (S && secs.length) body += '<p class="src">다시 보기는 타이틀 화면의 앨범에서 할 수 있어요.</p>';
   } else if (tab === 'img') {
-    body = `<div class="alb-grid">${cat.images.map(im => album.images.includes(im.path)
-      ? `<button class="alb-img" data-img="${esc(im.path)}" style="background-image:url('${ST.pathOf(im.path)}')"></button>`
-      : '<div class="alb-img locked">？</div>').join('')}</div>${cat.images.length ? '' : '<p>아직 앨범에 남는 그림이 없어요.</p>'}`;
+    const imgs = cat.images.filter(im => ST.shownOf(im.path));   // 아직 안 그린 CG는 앨범 칸도 만들지 않음
+    body = `<div class="alb-grid">${imgs.map(im => album.images.includes(im.path)
+      ? `<button class="alb-img" data-img="${esc(im.path)}" style="background-image:url('${ST.shownOf(im.path)}')"></button>`
+      : '<div class="alb-img locked">？</div>').join('')}</div>${imgs.length ? '' : '<p>아직 앨범에 남는 그림이 없어요.</p>'}`;
   } else if (tab === 'end') {
     const rows = W.playable.map(c => [charName(c), c, ['TRUE', 'NORMAL', 'BAD']]);
     rows.push(['공통', '공통', ['FRIENDSHIP', 'NORMAL_LIFE']]);
@@ -614,7 +615,7 @@ function albumPanel(tab) {
     <div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`, 'wide');
   box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => albumPanel(b.dataset.tab));
   box.querySelectorAll('[data-img]').forEach(b => b.onclick = () => {
-    const v = el(`<div class="center veil alb-view"><img src="${ST.pathOf(b.dataset.img)}" alt=""></div>`);
+    const v = el(`<div class="center veil alb-view"><img src="${ST.shownOf(b.dataset.img)}" alt=""></div>`);
     v.onclick = () => v.remove(); modal.appendChild(v);
   });
   box.querySelectorAll('[data-replay]').forEach(b => b.onclick = () => run(() => replay(W.events[b.dataset.replay])));
