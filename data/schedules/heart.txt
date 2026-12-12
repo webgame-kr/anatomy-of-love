@@ -1,0 +1,13 @@
+== 일정 heart
+기본: -
+평일 commute: classroom
+월,수,금 lunch: classroom
+화,목 lunch: store
+월,수 after: sports_field
+화 after: science_room
+목 after: council_room
+금 after: school_gate
+비 after: entrance
+토 weekend: downtown
+행사 sports_day: sports_field
+행사 festival: classroom

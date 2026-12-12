@@ -46,7 +46,7 @@ function playGame(world, seed, hook) {
 const strip = S => { const o = JSON.parse(JSON.stringify(S)); delete o.time; delete o.label; delete o.entered; delete o.v; return JSON.stringify(o); };
 
 (async () => {
-  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: true });
+  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: true, testOnly: true });
 
   section('저장 → 불러오기 = 그대로');
   {

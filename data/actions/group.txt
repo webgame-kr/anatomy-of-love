@@ -1,0 +1,32 @@
+== 행동 group_exercise
+이름: 다 같이 운동하기
+종류: 그룹
+비용: 1
+장소: sports_field
+대상: heart, lung
+보상: 호감 +1
+반복감소: 예
+시간: after
+최소인원: 2
+
+== 행동 club_activity
+이름: 다 같이 전시 준비하기
+종류: 그룹
+비용: 1
+장소: science_room
+대상: heart, lung, kidney
+보상: 호감 +1
+반복감소: 예
+시간: after
+최소인원: 3
+
+== 행동 council_work
+이름: 함께 행사 준비하기
+종류: 그룹
+비용: 1
+장소: council_room
+대상: heart, kidney
+보상: 호감 +1
+반복감소: 예
+시간: after
+최소인원: 2

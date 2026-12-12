@@ -17,7 +17,7 @@ function section(t) { console.log('· ' + t); }
 const read = async f => fs.readFileSync(f, 'utf8');
 
 (async () => {
-  const world = await D.loadAll(read, { test: true });
+  const world = await D.loadAll(read, { test: true, testOnly: true });
   const fresh = () => W.newState(world, { seed: 7, name: '테스트' });
 
   section('조건식');

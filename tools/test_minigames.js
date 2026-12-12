@@ -22,7 +22,7 @@ function play(run, mg) {
 }
 
 (async () => {
-  const world = await D.loadAll(read, { test: true });
+  const world = await D.loadAll(read, { test: true, testOnly: true });
 
   section('채점');
   {
@@ -59,8 +59,8 @@ function play(run, mg) {
     ok(throws(bad('== 순서 a\n항목: 하나'), /2개 이상/), '순서 항목 1개는 오류');
     ok(throws(bad('== 타이밍 a\n범위: 1.5'), /0~1/), '타이밍 범위 1 이상은 오류');
     ok(throws(bad('== 퍼즐 a\n설명: x'), /모르는 정의 종류/), '모르는 정의 종류는 오류');
-    const w2 = await D.loadAll(read, { test: true });
-    const chk = E.addEvents(w2, E.parseEvents('@이벤트 zz\n@종류 미니게임\n@제목 t\n@발생 메뉴\n[미니게임 퀴즈 no_such_q] t\n\n@이벤트 zy\n@종류 미니게임\n@제목 t\n@발생 메뉴\n[미니게임 퍼즐 x] t', 'y.txt'), { test: true });
+    const w2 = await D.loadAll(read, { test: true, testOnly: true });
+    const chk = E.addEvents(w2, E.parseEvents('@이벤트 zz\n@종류 미니게임\n@제목 t\n@발생 메뉴\n[미니게임 퀴즈 no_such_q] t\n\n@이벤트 zy\n@종류 미니게임\n@제목 t\n@발생 메뉴\n[미니게임 퍼즐 x] t', 'y.txt'), { test: true, testOnly: true });
     ok(chk.errors.some(e => /no_such_q/.test(e)) && chk.errors.some(e => /모르는 미니게임 종류/.test(e)), '점검: 없는 문제·모르는 종류');
   }
 

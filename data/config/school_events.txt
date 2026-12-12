@@ -1,0 +1,16 @@
+== 행사 transfer_day
+이름: 전학 첫날
+== 행사 club_day
+이름: 동아리 소개
+== 행사 sports_day
+이름: 체육대회
+시간표: sports_am(오전 경기, 1), sports_lunch(점심, 1), sports_pm(오후 경기, 1), evening
+장소: sports_field, classroom
+기간: 8~11
+배경: sports_day
+== 행사 festival
+이름: 학교 축제
+시간표: festival_am(오전 부스, 1), festival_lunch(점심, 1), festival_pm(오후 구경, 2), festival_night(저녁 공연, 1), evening
+장소: classroom, hallway, school_gate, rooftop, council_room
+기간: 15~25
+배경: festival

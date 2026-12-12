@@ -1,0 +1,35 @@
+@이벤트 kidney_end_true
+@종류 엔딩
+@엔딩 kidney TRUE
+@제목 나의 유일한 예외
+@조건 연인 kidney
+@조건 기록 kidney_resolved
+
+@그림 kidney/true_end
+: 신장군이 우산을 조금 기울여 내 손을 조심스럽게 잡았다.
+신장군: 내일 오후 일정은 비워 뒀어.
+{name}: 무슨 계획인데?
+신장군: ...없어. 네가 정해.
+: 비가 내리는 거리에서 나란히 걸었다. 처음으로 그에게 완벽한 계획은 필요하지 않았다.
+
+@이벤트 kidney_end_normal
+@종류 엔딩
+@엔딩 kidney NORMAL
+@제목 조금 달라진 일상
+
+@그림 kidney/normal_end
+신장군: 내일 오후에는 시간 있어. 도서관이나 카페에 가지 않겠어?
+{name}: 삼십 분 제한은?
+신장군: ...그 규칙은 폐기했어.
+: 그의 일정표에는 작은 빈칸이 생겼다.
+
+@이벤트 kidney_end_bad
+@종류 엔딩
+@엔딩 kidney BAD
+@제목 다시 원래의 자리로
+@조건 기록 final_pick_kidney
+@조건 (고백 kidney 거절) 또는 (완료 kidney_conflict 그리고 !기록 kidney_resolved)
+
+@그림 kidney/bad_end
+신장군: 오늘은 여기까지 하지. 그동안 고마웠어.
+: 신장군은 우산을 고쳐 잡고 천천히 멀어졌다. 내일의 일정표는 다시 빈틈없이 채워질 것이다.

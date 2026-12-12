@@ -1,5 +1,5 @@
-// 학교 장소 — 초기값 (docs/EVENT_SCHEMA.md 3-5). 이름표·열리는 시간대만 정함.
-// 설명 문구는 정식 콘텐츠(ChatGPT)에서 채움. 옛그림 = 새 16:9 배경이 나오기 전 대신 보일 v1 그림.
+// 장소 — 정식 대본(장기연애2_3인_통합시나리오.md, 2026-12-11)과 기존 값 병합.
+// 대본 값이 우선, 대본에 없던 옛그림(새 16:9 배경 전 대신 보일 v1 그림)은 기존 값 유지.
 
 == 장소 school_gate
 이름: 학교 정문
@@ -7,6 +7,7 @@
 열림: commute, after
 배경: school_gate
 옛그림: common/school_gate
+설명: 등교와 하교가 교차하는 곳
 
 == 장소 classroom
 이름: 2학년 교실
@@ -14,6 +15,7 @@
 열림: commute, lunch, after
 배경: classroom
 옛그림: common/classroom
+설명: 익숙해지고 싶은 우리 반
 
 == 장소 hallway
 이름: 복도
@@ -21,12 +23,14 @@
 열림: commute, lunch, after
 배경: hallway
 옛그림: common/hallway
+설명: 수업 사이에 마주치는 인연
 
 == 장소 rooftop
 이름: 옥상
 구역: 학교
 열림: lunch, after
 배경: rooftop
+설명: 바람이 좋은 조용한 휴식처
 옛그림: lung/rooftop_normal
 
 == 장소 science_room
@@ -34,6 +38,7 @@
 구역: 학교
 열림: lunch, after
 배경: science_room
+설명: 공동 작업을 할 수 있는 곳
 옛그림: heart/science_room
 
 == 장소 sports_field
@@ -41,6 +46,7 @@
 구역: 학교
 열림: commute, lunch, after
 배경: sports_field
+설명: 육상부와 계주 연습
 옛그림: lung/sports_field
 
 == 장소 council_room
@@ -48,6 +54,7 @@
 구역: 학교
 열림: lunch, after
 배경: council_room
+설명: 행사 준비와 분실물 관리
 옛그림: kidney/council_room
 
 == 장소 library
@@ -55,22 +62,26 @@
 구역: 학교
 열림: lunch, after
 배경: library
+설명: 조용히 책을 읽는 곳
 
 == 장소 store
 이름: 매점
 구역: 학교
 열림: commute, lunch
 배경: store
+설명: 간식과 짧은 대화
 
 == 장소 infirmary
 이름: 보건실
 구역: 학교
 열림:
 배경: infirmary
+설명: 이벤트 중 방문
 
 == 장소 entrance
 이름: 학교 현관
 구역: 학교
 열림: after
 배경: entrance
+설명: 비가 오면 잠시 머무는 곳
 옛그림: kidney/rain_waiting

@@ -1,0 +1,167 @@
+@이벤트 festival_morning
+@종류 특별
+@제목 우리들의 축제
+@발생 자동
+@행사 festival
+@시간 festival_am
+@장소 classroom
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 classroom
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 장난 가운데
+@캐릭터 kidney 안경 오른쪽
+: 복도는 종이 장식으로 가득하고 교실마다 부스를 열 준비가 한창이다.
+심장군: 안내판은 다 붙였어?
+폐군: 축제인데 좀 웃자, 반장님!
+신장군: 개장까지 십 분. 웃는 건 그다음에도 가능해.
+? : 오전에는 어느 부스를 도울까?
+- 심장군의 전시 부스 [기록 festival_prep_heart]
+  @호감 heart +3
+  심장군: 이쪽 안내를 부탁할게. 네가 있어서 다행이야.
+- 폐군의 체험 게임 [기록 festival_prep_lung]
+  @호감 lung +3
+  폐군: 오늘 제일 재미있는 부스로 만들어 보자!
+- 신장군의 운영 지원 [기록 festival_prep_kidney]
+  @호감 kidney +3
+  신장군: 방문자 수와 물품만 확인해 줘. 믿고 맡기지.
+- 세 사람과 함께 준비
+  @호감 heart +2
+  @호감 lung +2
+  @호감 kidney +2
+  : 세 사람의 부스를 돌아다니며 손이 필요한 일을 도왔다.
+
+@이벤트 festival_lunch_event
+@종류 특별
+@제목 먹을 것도 추억이야
+@발생 자동
+@행사 festival
+@시간 festival_lunch
+@장소 hallway
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 hallway
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 웃음 가운데
+@캐릭터 kidney 기본 오른쪽
+폐군: 음식 부스부터 가자! 배고파 죽겠다.
+신장군: 대기시간 짧은 곳부터 돌면 되겠군.
+심장군: 너희 먼저 가. 나는 자리 잡을게.
+? : 점심은 어떻게 할까?
+- 심장군과 자리를 잡는다
+  @호감 heart +3
+  심장군: 네 거까지 자리 남겨 놨어.
+- 폐군과 간식을 산다
+  @호감 lung +3
+  폐군: 두 개 사서 바꿔 먹자!
+- 신장군과 먹을 곳을 고른다
+  @호감 kidney +3
+  신장군: 네가 먹고 싶은 걸 먼저 고르지.
+- 셋과 함께 먹는다
+  @호감 heart +1
+  @호감 lung +1
+  @호감 kidney +1
+  : 사람들 사이에서 함께 간식을 나누었다.
+
+@이벤트 festival_afternoon
+@종류 특별
+@제목 누구와 함께할까
+@발생 자동
+@행사 festival
+@시간 festival_pm
+@장소 hallway
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 hallway
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 웃음 가운데
+@캐릭터 kidney 기본 오른쪽
+: 오후에는 자유롭게 축제를 즐길 수 있다. 사람이 많아 복도가 북적인다.
+? : 오늘의 데이트 상대는?
+- 심장군과 구경한다 [기록 festival_with_heart] -> heart_walk
+- 폐군과 구경한다 [기록 festival_with_lung] -> lung_walk
+- 신장군과 구경한다 [기록 festival_with_kidney]
+  @호감 kidney +4
+  신장군: 남은 일정은 비워 뒀어. 네가 어디부터 갈지 정해.
+  {name}: 진짜 아무 계획도 없어?
+  신장군: ...오늘만큼은.
+  @CG cg/kidney/festival_date
+  : 작은 게임 부스에서 계획에 없던 상품을 고르며 한참 웃었다.
+- 다 같이 구경한다 [기록 festival_with_all]
+  @호감 heart +2
+  @호감 lung +2
+  @호감 kidney +2
+  폐군: 사진 찍자! 둘 다 이쪽으로 와!
+  신장군: 최소한 정렬은 하고 찍지.
+  심장군: 그냥 찍어.
+-> festival_join
+== heart_walk
+@호감 heart +4
+@그림 heart/festival_day
+심장군: ...나도 이제 일 끝났어. 같이 갈래?
+[미니게임 타이밍 festival_target] 축제 표적 맞히기
+소개> 심장군: 타이밍 맞춰 눌러 봐.
+성공> @호감 heart +1
+성공> 심장군: 이거 네가 가져. 잘했으니까.
+부분> 심장군: 나쁘지 않아. 같이 하니까 재밌네.
+실패> 심장군: 상품 없어도 괜찮잖아.
+건너뜀> 심장군: 다른 부스 가자.
+-> festival_join
+== lung_walk
+@호감 lung +4
+@그림 lung/festival_date
+폐군: 사람 엄청 많다. 손잡고 갈래?
+? : 손을 잡을까?
+- 좋아. 놓치지 마.
+  @기록 lung_festival_hand
+  @그림 lung/festival_hand
+  @호감 lung +2
+  폐군: 당연하지. 안 놓칠게.
+- 옆에 붙어서 걸을게.
+  폐군: 알았어. 천천히 가자!
+-> festival_join
+== festival_join
+: 축제의 오후가 지나갔다.
+// 필요 그림: cg/kidney/festival_date — 축제 게임 부스에서 예상 밖의 상품을 바라보는 신장군, 16:9.
+
+@이벤트 festival_night_event
+@종류 특별
+@제목 마지막 공연
+@발생 자동
+@행사 festival
+@시간 festival_night
+@장소 school_gate
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 school_gate
+: 운동장 쪽에서 마지막 공연의 음악이 들려왔다.
+? : 누구와 오늘을 마무리할까?
+- 심장군 [만약 호감.heart >= 25]
+  @그림 heart/night_walk
+  @호감 heart +4
+  @신뢰 heart +1
+  @기록 festival_night_heart
+  심장군: ...오늘 하루, 꽤 좋았어. 너도 그랬으면 좋겠다.
+- 폐군 [만약 호감.lung >= 25]
+  @그림 lung/rooftop_sunset
+  @호감 lung +4
+  @신뢰 lung +1
+  @기록 festival_night_lung
+  폐군: 오늘 끝나는 거 아쉽다. 내일도 또 보자.
+- 신장군 [만약 호감.kidney >= 25]
+  @캐릭터 kidney 웃음 가운데
+  @호감 kidney +4
+  @신뢰 kidney +1
+  @기록 festival_night_kidney
+  신장군: 오늘은 계획대로 되지 않은 일이 많았군. 그런데 상당히 즐거웠어.
+- 친구들과 공연을 본다
+  @호감 heart +1
+  @호감 lung +1
+  @호감 kidney +1
+  : 무대가 끝날 때까지 친구들과 박수를 쳤다.
+- 집으로 돌아간다
+  : 축제의 불빛을 뒤로하고 집으로 향했다.

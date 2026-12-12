@@ -35,7 +35,7 @@ function goTo(world, S, day, slot) {
 }
 
 (async () => {
-  const world = await D.loadAll(read, { test: true });
+  const world = await D.loadAll(read, { test: true, testOnly: true });
   const fresh = () => W.newState(world, { seed: 3, name: '테스트' });
 
   section('이벤트 파일 읽기·문법 오류');
@@ -55,12 +55,12 @@ function goTo(world, S, day, slot) {
     ok(throws(() => E.parseEvents('@이벤트 a\n@종류 일상\n@제목 t\n@발생 자동\n@호감 heart 2', 'x.txt'), /\+2/), '@호감 값 모양 오류');
     ok(throws(() => E.parseEvents(': 글\n@이벤트 a', 'x.txt'), /먼저/), '@이벤트 전에 글이 있으면 오류');
     const bad = E.parseEvents('@이벤트 zz\n@종류 개인\n@제목 t\n@발생 메뉴\n@등장 ghost\n@약속 heart 3 after rooftop test_heart_first\n', 'x.txt');
-    const w2 = await D.loadAll(read, { test: true });
-    const chk = E.addEvents(w2, bad, { test: true });
+    const w2 = await D.loadAll(read, { test: true, testOnly: true });
+    const chk = E.addEvents(w2, bad, { test: true, testOnly: true });
     ok(chk.errors.some(e => /ghost/.test(e)), '점검: 없는 캐릭터');
     ok(chk.errors.some(e => /@발생 약속/.test(e)), '점검: 약속이 가리키는 이벤트는 @발생 약속');
     const w3 = await D.loadAll(read, { test: false });
-    ok(!w3.eventList.length, 'TEST 이벤트는 test 옵션 없이는 안 읽힘');
+    ok(!w3.eventList.some(ev => ev.test || ev.file.startsWith('data/test/')), 'TEST 이벤트는 test 옵션 없이는 안 읽힘');
   }
 
   section('보기 글이 [ ] 하나뿐');
@@ -151,8 +151,8 @@ function goTo(world, S, day, slot) {
     const S3 = fresh();
     const p3 = E.promise(world, S3, 'heart', '1', 'commute', 'classroom', 'test_heart_date');
     ok(p3 === null, '지난(지금) 시간대 약속은 안 잡힘');
-    const w4 = await D.loadAll(read, { test: true });
-    E.addEvents(w4, E.parseEvents('@이벤트 must8\n@종류 공통\n@제목 t\n@발생 자동\n@필수 예\n@날짜 8\n@시간 after\n: x', 'y.txt'), { test: true });
+    const w4 = await D.loadAll(read, { test: true, testOnly: true });
+    E.addEvents(w4, E.parseEvents('@이벤트 must8\n@종류 공통\n@제목 t\n@발생 자동\n@필수 예\n@날짜 8\n@시간 after\n: x', 'y.txt'), { test: true, testOnly: true });
     const S4 = W.newState(w4, { seed: 1 });
     const p4 = E.promise(w4, S4, 'heart', '8', 'after', 'rooftop', 'test_heart_date');
     ok(p4 && p4.day === 9, '필수 이벤트와 겹치는 약속은 다음 날로', JSON.stringify(p4));

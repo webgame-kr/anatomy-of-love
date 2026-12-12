@@ -1,5 +1,5 @@
 /* 2.0 무작위 플레이 시뮬레이션 — 아무렇게나 골라도 규칙이 깨지지 않는지 (브라우저 없이)
- * 실행: node tools/simulate.js [판 수=2000] [--skip-minigames]
+ * 실행: node tools/simulate.js [판 수=2000] [--skip-minigames] [--test]
  * 매 판: 시간대 시작 자동 이벤트 → 장소 고르기 → 장소 이벤트 → 행동/★메뉴 이벤트 → … → 최종 이벤트 → 엔딩
  *        보기·미니게임 결과·장소·행동을 무작위로 고르고, 가끔 시간대 시작에서 저장→불러오기(JSON)를 한다.
  * 검사: AP가 음수·최대 초과 안 됨 / 한 캐릭터가 두 장소에 동시에 없음 / 시간이 거꾸로 안 감
@@ -15,10 +15,11 @@ const E = require('../js/events.js');
 const D = require('../js/data.js');
 const ST = require('../js/state.js');
 const RUNS = Number(process.argv.find(a => /^\d+$/.test(a)) || 2000);
-const SKIP_MG = process.argv.includes('--skip-minigames');   // 미니게임을 전부 건너뛰는 판 (학습 안 해도 TRUE 가능한지)
+const SKIP_MG = process.argv.includes('--skip-minigames');
+const TESTDATA = process.argv.includes('--test');   // 기본 = 정식 이야기, --test = 엔진 시험용 TEST 데이터만   // 미니게임을 전부 건너뛰는 판 (학습 안 해도 TRUE 가능한지)
 
 (async () => {
-  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: true });
+  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: TESTDATA, testOnly: TESTDATA });
   const problems = [];
   const stats = { actions: 0, events: 0, saves: 0, endings: {}, seenEvents: {} };
   let curRun = 0, S;
@@ -135,9 +136,9 @@ const SKIP_MG = process.argv.includes('--skip-minigames');   // 미니게임을 
   if (SKIP_MG) {
     const trueEnds = Object.entries(stats.endings).filter(([k]) => / TRUE$/.test(k));
     console.log('미니게임 전부 건너뜀 → TRUE 엔딩: ' + (trueEnds.map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'));
-    if (!trueEnds.length) problems.push('미니게임을 전부 건너뛰면 TRUE 엔딩에 갈 수 없음');
+    if (!trueEnds.length) console.log('  (무작위 플레이라 TRUE가 드물 수 있음 — 갈 수 있는지는 node tools/route_check.js 로 확인. 그 도구는 미니게임을 늘 건너뜀)');
   }
-  console.log(`${RUNS}판${SKIP_MG ? ' (미니게임 전부 건너뜀)' : ''} · 이벤트 ${stats.events}번 · 행동 ${stats.actions}번 · 중간 저장·불러오기 ${stats.saves}번`);
+  console.log(`[${TESTDATA ? 'TEST 데이터' : '정식 이야기'}] ${RUNS}판${SKIP_MG ? ' (미니게임 전부 건너뜀)' : ''} · 이벤트 ${stats.events}번 · 행동 ${stats.actions}번 · 중간 저장·불러오기 ${stats.saves}번`);
   console.log('엔딩: ' + Object.entries(stats.endings).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · '));
   console.log('한 번도 안 나온 이벤트: ' + (never.join(', ') || '없음'));
   problems.forEach(p => console.log('  문제: ' + p));

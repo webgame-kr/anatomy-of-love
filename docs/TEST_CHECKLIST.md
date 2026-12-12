@@ -12,9 +12,11 @@ node tools/test_events.js
 node tools/test_minigames.js
 node tools/test_state.js
 node tools/test_coverage.js
-node tools/simulate.js 2000
-node tools/simulate.js 2000 --skip-minigames
+node tools/simulate.js 2000                    # 정식 이야기
+node tools/simulate.js 2000 --test             # 엔진 시험용 TEST 데이터만
+node tools/route_check.js 10                   # 정식: 세 명 × TRUE/NORMAL/BAD 도달 (미니게임 건너뜀)
 ```
+> 단위 시험(test_*.js)은 TEST 데이터만 읽는다(`testOnly`). 브라우저: `?test=1` = TEST 데이터, `?dev=1` = 정식 이야기 + 시험 도구.
 
 ## 기준별 결과
 

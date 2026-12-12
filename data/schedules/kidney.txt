@@ -1,0 +1,13 @@
+== 일정 kidney
+기본: -
+평일 commute: classroom
+월,화,목 lunch: council_room
+수,금 lunch: library
+월,목 after: council_room
+화 after: science_room
+수 after: library
+금 after: council_room
+비 after: entrance
+일 weekend: cafe
+행사 sports_day: sports_field
+행사 festival: classroom

@@ -1,0 +1,59 @@
+== 행동 talk
+이름: {캐릭터}에게 말 걸기
+종류: 개인
+비용: 1
+장소: 전체
+대상: 각자
+보상: 호감 +2
+반복감소: 예
+
+== 행동 lunch_together
+이름: {캐릭터}와 점심 먹기
+종류: 개인
+비용: 1
+장소: classroom, rooftop, council_room, library, store
+대상: 각자
+보상: 호감 +3
+반복감소: 예
+시간: lunch
+조건: 단계.{대상} >= 지인
+
+== 행동 class_help
+이름: 교실 정리 돕기
+종류: 개인
+비용: 1
+장소: classroom
+대상: heart
+보상: 호감 +3
+반복감소: 예
+시간: commute, lunch
+
+== 행동 roof_rest
+이름: 옥상에서 함께 쉬기
+종류: 개인
+비용: 1
+장소: rooftop
+대상: lung
+보상: 호감 +3
+반복감소: 예
+시간: lunch, after
+
+== 행동 council_help
+이름: 학생회 업무 돕기
+종류: 개인
+비용: 1
+장소: council_room
+대상: kidney
+보상: 호감 +3
+반복감소: 예
+시간: lunch, after
+
+== 행동 study
+이름: {캐릭터}와 자료 정리하기
+종류: 개인
+비용: 1
+장소: library, science_room
+대상: 각자
+보상: 호감 +3
+반복감소: 예
+시간: lunch, after

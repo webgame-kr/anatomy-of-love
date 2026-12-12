@@ -1,0 +1,139 @@
+@이벤트 sports_morning
+@종류 특별
+@제목 출발선 앞에서
+@발생 자동
+@행사 sports_day
+@시간 sports_am
+@장소 sports_field
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 sports_field
+@옷 heart 체육복
+@옷 lung 체육복
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 웃음 가운데
+@캐릭터 kidney 기본 오른쪽
+: 운동장에는 반별 응원 깃발이 걸렸다. 세 사람 모두 자기 역할을 맡아 분주하다.
+심장군: 계주 팀은 여기로 모여.
+폐군: 전학생! 우리 쪽 응원도 잊지 말고!
+신장군: 경기 진행을 도와줄 사람이 필요하군.
+? : 오전에는 무엇을 할까?
+- 심장군과 계주 준비 [기록 sports_am_heart] -> relay_scene
+- 폐군의 경기를 응원한다 [기록 sports_am_lung]
+  @호감 lung +4
+  [만약 기록 ran_with_lung] 폐군: 우리 같이 뛰었잖아. 오늘도 응원해 줘!
+  [만약 !기록 ran_with_lung] 폐군: 내 이름 한 번만 크게 불러 줘!
+  : 폐군이 결승선을 지나며 관중석 쪽으로 손을 흔들었다.
+- 신장군과 경기 운영을 돕는다 [기록 sports_am_kidney]
+  @호감 kidney +4
+  신장군: 기록지 확인을 부탁하지. 네가 있어서 일정이 정확해졌군.
+- 세 사람 모두 응원한다
+  @호감 heart +2
+  @호감 lung +2
+  @호감 kidney +2
+  : 운동장을 돌아다니며 친구들의 이름을 불렀다.
+-> 끝
+== relay_scene
+@호감 heart +4
+[만약 기록 practiced_relay_heart] 심장군: 연습한 대로 하면 돼. 나 믿고.
+[만약 !기록 practiced_relay_heart] 심장군: 처음이면 천천히 해도 돼.
+[미니게임 타이밍 relay_baton] 바통 타이밍
+소개> 심장군: 내 신호에 맞춰 바통을 넘겨 줘.
+성공> @호감 heart +1
+성공> 심장군: 잘했다!
+부분> 심장군: 끝까지 잘했어.
+실패> 심장군: 괜찮아. 다친 데 없지?
+건너뜀> 심장군: 응원만 해도 돼.
+-> 끝
+
+@이벤트 sports_lunch_event
+@종류 특별
+@제목 운동장 도시락
+@발생 자동
+@행사 sports_day
+@시간 sports_lunch
+@장소 sports_field
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 sports_field
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 웃음 가운데
+@캐릭터 kidney 기본 오른쪽
+: 점심시간. 그늘에 자리를 잡은 학생들이 도시락을 펼치고 있다.
+? : 누구와 점심을 먹을까?
+- 심장군 [기록 sports_lunch_heart]
+  @호감 heart +3
+  심장군: 여기 앉아. 햇빛 덜 들어.
+  : 그가 자기 옆에 물병을 놓아 주었다.
+- 폐군 [기록 sports_lunch_lung]
+  @호감 lung +3
+  폐군: 내 옆자리 비워 놨어! 반찬 교환할까?
+- 신장군 [기록 sports_lunch_kidney]
+  @호감 kidney +3
+  신장군: 점심시간만큼은 일을 멈춰야지. 앉아.
+- 다 같이 먹는다
+  @호감 heart +2
+  @호감 lung +2
+  @호감 kidney +2
+  폐군: 자, 도시락 교환회 시작합니다!
+  신장군: 교환은 당사자 동의하에 진행하도록.
+  심장군: 밥 좀 먹자.
+
+@이벤트 sports_afternoon
+@종류 특별
+@제목 경기가 끝난 뒤
+@발생 자동
+@행사 sports_day
+@시간 sports_pm
+@장소 sports_field
+@등장 heart, lung, kidney
+@비용 전부
+
+@배경 sports_field
+@캐릭터 heart 기본 왼쪽
+@캐릭터 lung 웃음 가운데
+@캐릭터 kidney 기본 오른쪽
+: 마지막 경기가 끝났다. 해가 조금씩 기울고 있다.
+? : 누구에게 먼저 다가갈까?
+- 심장군 [만약 기록 sports_am_heart 또는 기록 practiced_relay_heart]
+  @그림 heart/sports_field
+  @호감 heart +4
+  @신뢰 heart +2
+  심장군: 아까 네 목소리 들렸어. ...덕분에 끝까지 했어.
+  {name}: 다음에도 같이하자.
+  심장군: 그래. 약속.
+- 폐군 [만약 기록 sports_am_lung 또는 기록 ran_with_lung]
+  @그림 lung/sports_finish
+  @호감 lung +4
+  @신뢰 lung +2
+  폐군: 나 오늘 잘했지? 기록보다 네가 응원해 준 게 더 기억나.
+  : 폐군이 손바닥을 내밀었다. 가볍게 하이파이브했다.
+- 신장군 [만약 기록 sports_am_kidney]
+  @캐릭터 kidney 웃음 가운데
+  @호감 kidney +4
+  @신뢰 kidney +2
+  신장군: 오늘은 일정이 크게 밀리지 않았군. 네 덕분이야.
+  {name}: 이제 쉬자.
+  신장군: ...그래. 같이.
+- 모두에게 수고했다고 말한다
+  @호감 heart +1
+  @호감 lung +1
+  @호감 kidney +1
+  : 각자의 자리에서 최선을 다한 친구들과 인사를 나눴다.
+- 먼저 집에 간다
+  : 운동장에 남은 응원 소리를 뒤로하고 집으로 향했다.
+
+@이벤트 sports_evening
+@종류 특별
+@제목 오늘의 사진
+@발생 자동
+@행사 sports_day
+@시간 evening
+@장소 home
+
+@배경 home
+: 단체 채팅방에 오늘 체육대회 사진이 올라왔다.
+: 누구는 땀투성이였고 누구는 기록지를 들고 있었다. 사진 속 나는 처음 전학 왔을 때보다 훨씬 자연스럽게 웃고 있었다.
+: 다음에는 어떤 추억이 생길까.

@@ -24,7 +24,7 @@ const pickText = re => s => Math.max(0, s.options.findIndex(o => re.test(o.text)
 const toSlot = (world, S, day, slot) => { while (S.phase === 'play' && !(S.day === day && S.slot === slot)) W.advance(world, S); };
 
 (async () => {
-  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: true });
+  const world = await D.loadAll(async f => fs.readFileSync(f, 'utf8'), { test: true, testOnly: true });
 
   section('이벤트 파일을 넣기만 하면 등록');
   {

@@ -1,13 +1,16 @@
 /* 장기연애(臟器戀愛) : Anatomy of Love 2.0 — 화면과 진행 (자유행동형)
  * 규칙 계산은 world.js(날짜·장소·행동) · events.js(이벤트·엔딩)가 하고, 이 파일은 화면에 보여 주고 고른 것을 넘긴다.
  * 그림 층은 stage.js. v1(루트 선택형)은 v1/ 폴더에 그대로 있다.
- * 주소 뒤 ?test=1 → data/test/ 의 TEST 데이터로 실행 (정식 콘텐츠 아님 표시)
+ * 주소 뒤 ?test=1 → data/test/ 의 TEST 데이터만으로 실행 (엔진 시험, 정식 콘텐츠 아님 표시)
+ * 주소 뒤 ?dev=1  → 정식 이야기 + TEST 도구(날짜 건너뛰기·호감 올리기 등). 저장은 따로 보관
  */
 (async () => {
 'use strict';
 const $ = (q, el = document) => el.querySelector(q);
 const WD = window.AOLWorld, EV = window.AOLEvents, ST = window.AOLStage;
 const TEST = new URLSearchParams(location.search).has('test');
+const DEV = !TEST && new URLSearchParams(location.search).has('dev');
+const TOOLS = TEST || DEV;
 
 // ------------------------------------------------------------------ 불러오기
 const get = async f => {
@@ -17,8 +20,8 @@ const get = async f => {
 };
 let W;
 try {
-  W = await window.AOLData.loadAll(get, { test: TEST });
-  ST.init(JSON.parse(await get('data/assets.json')), W, { test: TEST });
+  W = await window.AOLData.loadAll(get, { test: TEST, testOnly: TEST });
+  ST.init(JSON.parse(await get('data/assets.json')), W, { test: TOOLS });
 } catch (e) {
   console.error(e);
   $('#layer').innerHTML = `<div class="center"><div class="card"><div class="kicker">데이터 오류</div><h2>데이터를 읽다가 멈췄어요</h2>
@@ -39,7 +42,7 @@ const saveOpt = () => localStorage.setItem('aol2.opt', JSON.stringify(opt));
 let S = null;          // 게임 상태 (world.newState)
 // 저장·앨범 (js/state.js). TEST 모드는 정식 저장과 섞이지 않게 aol2.test.* 키를 씀
 const SV = window.AOLState;
-const PFX = TEST ? 'aol2.test.' : 'aol2.';
+const PFX = TEST ? 'aol2.test.' : DEV ? 'aol2.dev.' : 'aol2.';
 const store = {
   get: k => localStorage.getItem(k.replace(/^aol2\./, PFX)),
   set: (k, v) => { try { localStorage.setItem(k.replace(/^aol2\./, PFX), v); } catch (e) { toast('저장 공간이 모자라 저장하지 못했어요'); } },
@@ -523,7 +526,7 @@ function menuPanel() {
     <button class="list-btn" data-a="cal">달력</button><button class="list-btn" data-a="rel">관계</button>
     <button class="list-btn" data-a="save" ${canSave ? '' : 'disabled'}>저장${canSave ? '' : ' (장소를 고르는 화면에서만 할 수 있어요)'}</button>
     <button class="list-btn" data-a="load">불러오기</button><button class="list-btn" data-a="album">추억 앨범</button>
-    <button class="list-btn" data-a="set">설정</button>${TEST ? '<button class="list-btn" data-a="test">TEST 도구</button>' : ''}
+    <button class="list-btn" data-a="set">설정</button>${TOOLS ? '<button class="list-btn" data-a="test">TEST 도구</button>' : ''}
     <button class="list-btn" data-a="title">타이틀로 (마지막 저장 뒤 진행은 사라져요)</button>`);
   box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ({ cal: calendarPanel, rel: relationPanel, set: settingsPanel, test: testPanel,
     save: () => slotPanel('save'), load: () => slotPanel('load'), album: () => albumPanel('ev'),
@@ -549,7 +552,7 @@ function slotPanel(kind) {
   const box = panel(`<div class="kicker">${saving ? '저장' : '불러오기'}</div><h2>${saving ? '어디에 저장할까?' : '어느 기록을 불러올까?'}</h2>
     ${slots.map(s => { const d = SV.read(store, s); return `<button class="list-btn slot" data-s="${s}" ${!saving && !d ? 'disabled' : ''}>
       <b>${slotTitle(s)}</b><span>${d ? `${esc(d.player.name || '')} · D${d.day} · ${esc(d.label)}<small>${new Date(d.time).toLocaleString('ko-KR')}</small>` : '비어 있음'}</span></button>`; }).join('')}
-    <p class="src">${saving ? '이미 있는 슬롯은 두 번 눌러야 덮어써요.' : '하루가 끝날 때마다 자동 저장돼요.'}${TEST ? ' (TEST 모드 저장은 정식 저장과 따로 보관)' : ''}</p>`);
+    <p class="src">${saving ? '이미 있는 슬롯은 두 번 눌러야 덮어써요.' : '하루가 끝날 때마다 자동 저장돼요.'}${TOOLS ? ' (시험 모드 저장은 정식 저장과 따로 보관)' : ''}</p>`);
   box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
     const s = b.dataset.s;
     if (saving) {
@@ -642,7 +645,7 @@ function mgSamples() {
 }
 // TEST 모드 도구 — 화면 확인을 빠르게 (정식 게임에는 안 보임)
 function testPanel() {
-  const box = panel(`<div class="kicker">TEST 도구</div><h2>시험용</h2><p class="src">TEST 모드에서만 보여요.</p>
+  const box = panel(`<div class="kicker">TEST 도구</div><h2>시험용</h2><p class="src">TEST·개발 모드(?test=1, ?dev=1)에서만 보여요.</p>
     <label>날짜 건너뛰기 <input type="number" min="${S.day + 1}" max="${R.period.days}" value="${Math.min(S.day + 1, R.period.days)}" data-day style="width:5em"></label>
     <button class="list-btn" data-a="jump">그 날 아침으로 (사이 이벤트는 건너뜀)</button>
     ${W.playable.map(c => `<button class="list-btn" data-love="${c}">${esc(charName(c))} 호감 +10 · 만남 처리</button>`).join('')}
@@ -680,6 +683,7 @@ function goTitle() {
     <h1>장기연애<small>臟器戀愛 · 인연고등학교</small></h1>
     <p class="tag">전학 온 첫날부터 ${R.period.days}일. 누구와 시간을 보낼지는 네가 정한다.</p>
     ${!hasContent && !TEST ? `<p class="notice">2.0 정식 이야기를 준비하고 있어요. 지금은 이전 버전(v1)을 플레이하거나, 시스템 시험용 TEST 모드를 볼 수 있어요.</p>` : ''}
+    ${DEV ? `<p class="notice test">개발 모드 — 정식 이야기에 시험 도구(☰ → TEST 도구)를 켠 상태예요. 저장은 따로 보관돼요.</p>` : ''}
     ${TEST ? `<p class="notice test">TEST 모드 — 화면에 나오는 이야기는 시스템 시험용 임시 데이터예요 (정식 시나리오 아님).</p>` : ''}
     <div class="menu">
       ${hasContent || TEST ? '<button data-a="new">새로 시작</button>' : '<button data-a="test">TEST 모드로 보기</button>'}
@@ -688,7 +692,7 @@ function goTitle() {
       <button data-a="album">추억 앨범</button>
       <button data-a="v1">이전 버전 (v1) 플레이</button>
       <button data-a="set">설정</button>
-    </div></div><div class="title-foot">${TEST ? 'TEST 데이터' : 'DRAFT'} · v1은 /v1/ 에 그대로 보존</div></div>`);
+    </div></div><div class="title-foot">${TEST ? 'TEST 데이터' : DEV ? '개발 모드 · DRAFT' : 'DRAFT'} · v1은 /v1/ 에 그대로 보존</div></div>`);
   layer.appendChild(box);
   box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
     const a = b.dataset.a;

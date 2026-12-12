@@ -1,0 +1,12 @@
+== 일정 lung
+기본: -
+평일 commute: school_gate
+월,화,목,금 lunch: rooftop
+수 lunch: store
+월,수,금 after: sports_field
+화 after: science_room
+목 after: rooftop
+비 after: rooftop
+토 weekend: park
+행사 sports_day: sports_field
+행사 festival: classroom
